@@ -1,5 +1,5 @@
 """
-MachinaGuard - Incident & Maintenance Verification Engine
+MachineGuard - Incident & Maintenance Verification Engine
 Manages the lifecycle of critical incidents, maintenance logging,
 and evidence-based automated recovery verification across consecutive telemetry cycles.
 """

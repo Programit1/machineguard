@@ -9,8 +9,8 @@ import Machines from './pages/Machines';
 import MachineDetail from './pages/MachineDetail';
 import Alerts from './pages/Alerts';
 import MaintenanceHistory from './pages/MaintenanceHistory';
-import SystemStatus from './pages/SystemStatus';
-import { supabase, isSupabaseConfigured } from './supabaseClient';
+import Settings from './pages/Settings';
+import { supabase } from './supabaseClient';
 
 import {
   fetchDashboardSummary,
@@ -19,20 +19,16 @@ import {
   createMachine,
   updateMachine,
   deleteMachine,
-  checkBackendHealth,
 } from './api';
 
 export default function App() {
-  // Navigation: 'dashboard' | 'machines' | 'alerts' | 'system-status' | 'machine-detail'
+  // Navigation: 'dashboard' | 'machines' | 'alerts' | 'maintenance-history' | 'settings' | 'machine-detail'
   const [activeTab, setActiveTab] = useState('dashboard');
   const [selectedMachineId, setSelectedMachineId] = useState(null);
 
   // Core Data State
   const [summary, setSummary] = useState(null);
   const [machines, setMachines] = useState([]);
-  const [backendOnline, setBackendOnline] = useState(true);
-  const [cloudOnline, setCloudOnline] = useState(true);
-  const [lastUpdated, setLastUpdated] = useState(null);
 
   // Modal states for adding/editing machinery
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -53,18 +49,14 @@ export default function App() {
 
   const loadData = useCallback(async () => {
     try {
-      const [sumRes, mList, healthRes, alertsRes] = await Promise.all([
+      const [sumRes, mList, alertsRes] = await Promise.all([
         fetchDashboardSummary(),
         fetchMachines(),
-        checkBackendHealth(),
         fetchAlerts('active').catch(() => []),
       ]);
 
       setSummary(sumRes);
       setMachines(mList);
-      setCloudOnline(Boolean(healthRes.supabaseConnected || isSupabaseConfigured || (sumRes && sumRes.total_machines > 0)));
-      setBackendOnline(Boolean(healthRes.backendOnline));
-      setLastUpdated(new Date());
 
       // Check for undismissed CRITICAL or HIGH severity alerts
       const highAlerts = (alertsRes || []).filter((a) => {
@@ -73,15 +65,12 @@ export default function App() {
       });
 
       if (highAlerts.length > 0) {
-        // Show the most recent critical/high alert
-        const newest = highAlerts[0];
-        setActiveAlertNotification(newest);
+        setActiveAlertNotification(highAlerts[0]);
       } else {
         setActiveAlertNotification(null);
       }
     } catch (err) {
-      console.warn('Backend polling warning:', err);
-      setBackendOnline(false);
+      console.warn('Data polling warning:', err);
     }
   }, []);
 
@@ -213,10 +202,10 @@ export default function App() {
           title: 'Maintenance History & Recovery Verification',
           subtitle: 'Audit trail of corrective interventions, engineer actions, and automated recovery tests',
         };
-      case 'system-status':
+      case 'settings':
         return {
-          title: 'System Infrastructure & Service Status',
-          subtitle: 'Real-time health audits, service latency, database telemetry, and model readiness',
+          title: 'Settings',
+          subtitle: 'Cloud sync status, database connection, local ML backend, and ingestion logs',
         };
       default:
         return { title: 'MachineGuard', subtitle: 'Industrial Monitoring' };
@@ -254,7 +243,7 @@ export default function App() {
         }}
       />
 
-      {/* Primary Sidebar Navigation (5 Primary Tabs) */}
+      {/* Primary Sidebar Navigation */}
       <Sidebar
         activeTab={activeTab === 'machine-detail' ? 'machines' : activeTab}
         setActiveTab={(tab) => {
@@ -270,8 +259,6 @@ export default function App() {
           )
         }
         activeIncidentsCount={0}
-        backendOnline={backendOnline}
-        cloudOnline={cloudOnline}
       />
 
       {/* Main Content Viewport */}
@@ -279,10 +266,8 @@ export default function App() {
         <Navbar
           title={pageInfo.title}
           subtitle={pageInfo.subtitle}
-          lastUpdated={lastUpdated}
-          backendOnline={backendOnline}
-          cloudOnline={cloudOnline}
-          onNavigateToStatus={() => setActiveTab('system-status')}
+          activeTab={activeTab}
+          onOpenSettings={() => setActiveTab('settings')}
         />
 
         <main className="flex-1 pb-12">
@@ -290,8 +275,6 @@ export default function App() {
             <Dashboard
               summary={summary}
               machines={machines}
-              backendOnline={backendOnline}
-              onRetry={loadData}
               onSelectMachine={handleSelectMachine}
               onNavigateToMachines={() => setActiveTab('machines')}
               onNavigateToAlerts={() => setActiveTab('alerts')}
@@ -329,8 +312,8 @@ export default function App() {
             <MaintenanceHistory onSelectMachine={handleSelectMachine} />
           )}
 
-          {activeTab === 'system-status' && (
-            <SystemStatus />
+          {activeTab === 'settings' && (
+            <Settings />
           )}
         </main>
       </div>

@@ -86,7 +86,7 @@ class Prediction(Base):
     anomaly_score = Column(Float, nullable=True)       # Isolation Forest decision_function score
     anomaly_label = Column(String(32), default="Normal") # "Normal" or "Anomaly"
     
-    # Remaining Useful Life (MachinaGuard RUL Regressor)
+    # Remaining Useful Life (MachineGuard RUL Regressor)
     estimated_remaining_cuts = Column(Float, nullable=True) # Estimated cycles remaining
     rul_unit = Column(String(32), default="cycles")
     rul_available = Column(Integer, default=0)         # 1 if compatible sensors present, 0 if unavailable

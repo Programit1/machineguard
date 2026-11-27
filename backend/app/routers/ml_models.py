@@ -178,10 +178,7 @@ def predict_remaining_useful_life(payload: RULPredictionRequest, db: Session = D
     if not ml_engine.rul_service.is_loaded():
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=(
-                "RUL prediction model ('rul_model.joblib') is not currently trained or available. "
-                "Run 'python ml/training/train_rul.py' to train the model on ml/data/rul_dataset/."
-            )
+            detail="RUL prediction model ('ml/models/rul_model.joblib') is not available."
         )
 
     # Validate incoming features: do not fabricate missing values
@@ -258,7 +255,7 @@ def get_ml_models_status():
     )
 
     rul_detail = ModelStatusDetail(
-        name="MachinaGuard RUL Regressor",
+        name="MachineGuard RUL Regressor",
         loaded=r_loaded,
         algorithm="RandomForestRegressor (100 estimators, max_depth=15, unit-level validation)",
         dataset="Predictive Maintenance Remaining Useful Life Dataset (readings.csv, units.csv, ground_truth.csv)",

@@ -593,7 +593,7 @@ function MachineDetailContent({ machineId, initialMachine, onBack }) {
                 </div>
                 <div className="flex justify-between">
                   <span>Classification Threshold:</span>
-                  <span>&ge; 0.6000 (60.0%)</span>
+                  <span>&ge; 0.5000 (50.0%)</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Binary Flag:</span>

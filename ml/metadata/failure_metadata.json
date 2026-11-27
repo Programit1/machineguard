@@ -1,5 +1,5 @@
 {
-  "model_name": "MachinaGuard Machine Failure Classifier",
+  "model_name": "MachineGuard Machine Failure Classifier",
   "model_version": "1.0.0",
   "algorithm": "RandomForestClassifier (100 estimators, max_depth=12, class_weight='balanced')",
   "dataset_name": "UCI AI4I 2020 Predictive Maintenance Dataset",

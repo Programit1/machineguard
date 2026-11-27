@@ -44,17 +44,13 @@ else:
     ALLOWED_ORIGINS = [o.strip() for o in ALLOWED_ORIGINS_RAW.split(",") if o.strip()]
 
 
-def _resolve_model_path(relative_name: str, fallback_name: str) -> str:
+def _resolve_model_path(relative_name: str) -> str:
     candidates = [
         ML_DIR / "models" / relative_name,
-        ML_DIR / "models" / fallback_name,
-        ML_DIR / fallback_name,
+        ML_DIR / relative_name,
         BASE_DIR.parent / "ml" / "models" / relative_name,
-        BASE_DIR.parent / "ml" / "models" / fallback_name,
         BASE_DIR / "ml" / "models" / relative_name,
-        BASE_DIR / "ml" / "models" / fallback_name,
         BASE_DIR / "models" / relative_name,
-        BASE_DIR / "models" / fallback_name,
     ]
     for c in candidates:
         if c.exists():
@@ -62,20 +58,13 @@ def _resolve_model_path(relative_name: str, fallback_name: str) -> str:
     return str(ML_DIR / "models" / relative_name)
 
 
-def _resolve_file_path(subfolder: str, filename: str, fallback_filename: str = None) -> str:
+def _resolve_file_path(subfolder: str, filename: str) -> str:
     candidates = [
         ML_DIR / subfolder / filename,
         BASE_DIR.parent / "ml" / subfolder / filename,
         BASE_DIR / "ml" / subfolder / filename,
         BASE_DIR / subfolder / filename,
     ]
-    if fallback_filename:
-        candidates.extend([
-            ML_DIR / "models" / fallback_filename,
-            BASE_DIR.parent / "ml" / "models" / fallback_filename,
-            BASE_DIR / "ml" / "models" / fallback_filename,
-            BASE_DIR / "models" / fallback_filename,
-        ])
     for c in candidates:
         if c.exists():
             return str(c)
@@ -83,34 +72,21 @@ def _resolve_file_path(subfolder: str, filename: str, fallback_filename: str = N
 
 
 # Module 1: AI4I 2020 Random Forest Failure Classifier
-FAILURE_MODEL_PATH = os.getenv(
-    "FAILURE_MODEL_PATH",
-    _resolve_model_path("failure_model.joblib", "predictive_maintenance_rf.joblib")
-)
-FAILURE_METADATA_PATH = _resolve_file_path("metadata", "failure_metadata.json", "metadata.json")
+FAILURE_MODEL_PATH = os.getenv("FAILURE_MODEL_PATH", _resolve_model_path("failure_model.joblib"))
+FAILURE_METADATA_PATH = _resolve_file_path("metadata", "failure_metadata.json")
 
 # Module 2: AI4I 2020 Isolation Forest Anomaly Detector
-ANOMALY_MODEL_PATH = os.getenv(
-    "ANOMALY_MODEL_PATH",
-    _resolve_model_path("anomaly_model.joblib", "isolation_forest_ai4i.joblib")
-)
-ANOMALY_METADATA_PATH = _resolve_file_path("metadata", "anomaly_metadata.json", "anomaly_metadata.json")
+ANOMALY_MODEL_PATH = os.getenv("ANOMALY_MODEL_PATH", _resolve_model_path("anomaly_model.joblib"))
+ANOMALY_METADATA_PATH = _resolve_file_path("metadata", "anomaly_metadata.json")
 
 # Module 3: Remaining Useful Life (RUL) Regressor
-RUL_MODEL_PATH = os.getenv(
-    "RUL_MODEL_PATH",
-    _resolve_model_path("rul_model.joblib", "rul_phm2010_rf.joblib")
-)
-RUL_METADATA_PATH = _resolve_file_path("metadata", "rul_metadata.json", "rul_phm2010_rf_metrics.json")
+RUL_MODEL_PATH = os.getenv("RUL_MODEL_PATH", _resolve_model_path("rul_model.joblib"))
+RUL_METADATA_PATH = _resolve_file_path("metadata", "rul_metadata.json")
 
 # Evaluation Reports
 FAILURE_REPORT_PATH = _resolve_file_path("evaluation/reports", "failure_evaluation.json")
 ANOMALY_REPORT_PATH = _resolve_file_path("evaluation/reports", "anomaly_evaluation.json")
 RUL_REPORT_PATH = _resolve_file_path("evaluation/reports", "rul_evaluation.json")
-
-# Legacy compatibility
-MODEL_PATH = FAILURE_MODEL_PATH
-METADATA_PATH = FAILURE_METADATA_PATH
 
 # Telemetry freshness threshold for Online / Offline status
 OFFLINE_THRESHOLD_SECONDS = int(os.getenv("OFFLINE_THRESHOLD_SECONDS", "45"))

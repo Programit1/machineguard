@@ -222,23 +222,14 @@ class RULPredictionRequest(BaseModel):
     air_temperature_k: Optional[float] = Field(None, example=300.1, description="Ambient air temperature in K")
     rotational_speed_rpm: Optional[float] = Field(None, example=1560.0, description="Rotational speed in rpm")
     control_type: Optional[str] = Field("A", example="B", description="Control regime / sensor suite: A, B, or C")
-    
-    # Backward compatibility fields for legacy PHM tests
-    force_x_rms: Optional[float] = None
-    force_y_rms: Optional[float] = None
-    force_z_rms: Optional[float] = None
-    vibration_x_rms: Optional[float] = None
-    vibration_y_rms: Optional[float] = None
-    vibration_z_rms: Optional[float] = None
-    ae_rms: Optional[float] = None
 
 class RULPredictionResponse(BaseModel):
     machine_id: Optional[str] = None
     estimated_remaining_cycles: Optional[float] = None
-    estimated_remaining_cuts: Optional[float] = None # Compatibility alias
+    estimated_remaining_cuts: Optional[float] = None
     unit: str = "cycles"
     rul_available: bool = True
-    model: str = "MachinaGuard RUL Regressor"
+    model: str = "MachineGuard RUL Regressor"
     version: str = "1.0.0"
     timestamp: datetime
     note: str = "Remaining useful life forecast in operational cycles based on machine degradation trajectory."

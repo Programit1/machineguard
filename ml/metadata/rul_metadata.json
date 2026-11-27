@@ -1,5 +1,5 @@
 {
-  "model_name": "MachinaGuard RUL Regressor",
+  "model_name": "MachineGuard RUL Regressor",
   "model_version": "1.0.0",
   "algorithm": "RandomForestRegressor (100 estimators, max_depth=15, min_samples_split=4, min_samples_leaf=2)",
   "dataset_name": "Predictive Maintenance Remaining Useful Life Dataset",

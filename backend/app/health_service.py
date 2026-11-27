@@ -1,9 +1,9 @@
 """
-MachinaGuard - Centralized Machine Health & Consistency Assessment Service
+MachineGuard - Centralized Machine Health & Consistency Assessment Service
 Evaluates multi-model consensus between:
 1. AI4I 2020 Random Forest Failure Classifier
 2. AI4I Isolation Forest Operational Anomaly Detector
-3. MachinaGuard RUL Regressor
+3. MachineGuard RUL Regressor
 4. Physical Operational Rules & Active Alert State
 """
 

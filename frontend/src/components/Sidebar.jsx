@@ -4,7 +4,7 @@ import {
   Cpu,
   AlertTriangle,
   Wrench,
-  Activity,
+  Settings,
   Shield,
 } from 'lucide-react';
 
@@ -12,8 +12,6 @@ export default function Sidebar({
   activeTab,
   setActiveTab,
   activeAlertsCount = 0,
-  backendOnline = true,
-  cloudOnline = true,
   activeIncidentsCount = 0,
 }) {
   const totalBadges = activeAlertsCount + activeIncidentsCount;
@@ -39,12 +37,9 @@ export default function Sidebar({
       label: 'Maintenance History',
       icon: Wrench,
     },
-    {
-      id: 'system-status',
-      label: 'System Status',
-      icon: Activity,
-    },
   ];
+
+  const isSettings = activeTab === 'settings';
 
   return (
     <aside className="w-60 shrink-0 border-r border-slate-200 bg-white flex flex-col justify-between h-screen sticky top-0">
@@ -103,27 +98,20 @@ export default function Sidebar({
         </nav>
       </div>
 
-      {/* System Status Footer */}
-      <div
-        onClick={() => setActiveTab('system-status')}
-        className="p-3 border-t border-slate-200 bg-slate-50/80 cursor-pointer hover:bg-slate-100 transition-colors"
-        title="View detailed System Infrastructure & Service Status"
-      >
-        <div className="flex items-center justify-between px-2 py-1 text-xs">
-          <div className="flex items-center gap-2">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                cloudOnline || backendOnline ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'
-              }`}
-            />
-            <span className="font-medium text-slate-700">
-              {cloudOnline ? 'Cloud DB Online' : backendOnline ? 'Local Engine Online' : 'System Offline'}
-            </span>
-          </div>
-          <span className="font-mono text-[10px] text-slate-500">
-            {backendOnline ? '5.0s Cycle' : 'Saved State'}
-          </span>
-        </div>
+      {/* Settings Navigation Footer */}
+      <div className="p-3 border-t border-slate-200 bg-slate-50/50">
+        <button
+          onClick={() => setActiveTab('settings')}
+          className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+            isSettings
+              ? 'bg-blue-50/80 text-blue-800 font-semibold border border-blue-200/90 shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+          }`}
+          title="Connection status, cloud sync, database & ML diagnostics"
+        >
+          <Settings className={`h-4 w-4 ${isSettings ? 'text-blue-600' : 'text-slate-400'}`} />
+          <span className={isSettings ? 'font-semibold text-blue-900' : ''}>Settings</span>
+        </button>
       </div>
     </aside>
   );

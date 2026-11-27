@@ -195,10 +195,10 @@ export default function Dashboard({
         <div className="flex items-center justify-between mb-3">
           <div>
             <h2 className="text-sm font-bold text-slate-900 tracking-tight uppercase">
-              Monitored Machinery (Real-Time Ingestion)
+              Monitored Machinery
             </h2>
             <p className="text-xs text-slate-500">
-              Live sensor telemetry feeds, machine learning condition inference, and mechanical state
+              Latest sensor telemetry and model risk assessments
             </p>
           </div>
           {machines.length > 2 && onNavigateToMachines && (

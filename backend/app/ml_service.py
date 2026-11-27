@@ -259,7 +259,7 @@ RUL_COLUMNS = [
 class RULPredictionService:
     """
     Module 3: Remaining Useful Life (RUL) Prediction
-    MachinaGuard Random Forest Regressor trained on RUL dataset.
+    MachineGuard Random Forest Regressor trained on RUL dataset.
     Predicts remaining operating life in cycles.
     """
     def __init__(self, model_path: str = RUL_MODEL_PATH, metadata_path: str = RUL_METADATA_PATH):
@@ -338,7 +338,7 @@ class RULPredictionService:
             "estimated_remaining_cycles": round(predicted_cycles, 1),
             "estimated_remaining_cuts": round(predicted_cycles, 1),  # Compatibility alias
             "unit": "cycles",
-            "model": "MachinaGuard RUL Regressor",
+            "model": "MachineGuard RUL Regressor",
             "version": "1.0.0",
             "note": "Remaining useful life forecast based on current operational degradation trajectory.",
         }
@@ -456,7 +456,7 @@ class MLPredictionEngine:
             except Exception as e:
                 logger.error("Error evaluating anomaly detection: %s", e)
 
-        # 3. RUL Prediction (MachinaGuard RUL Regressor)
+        # 3. RUL Prediction (MachineGuard RUL Regressor)
         # Validate required RUL features: do not fabricate missing sensor channels
         rul_available = False
         estimated_cuts = None

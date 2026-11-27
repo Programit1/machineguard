@@ -1,5 +1,5 @@
 """
-MachinaGuard - Local Offline Queue & Resilient Cloud Synchronization
+MachineGuard - Local Offline Queue & Resilient Cloud Synchronization
 Buffers telemetry and predictions in local SQLite storage during cloud internet interruptions,
 then safely syncs pending records to Supabase PostgreSQL when internet connectivity recovers.
 """

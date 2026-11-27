@@ -1,5 +1,5 @@
 """
-MachinaGuard - Alert Manager with Deduplication, Auto-Resolution & Physical Rule Verification
+MachineGuard - Alert Manager with Deduplication, Auto-Resolution & Physical Rule Verification
 Enforces strict consistency between current telemetry, model outputs, and active alerts.
 """
 

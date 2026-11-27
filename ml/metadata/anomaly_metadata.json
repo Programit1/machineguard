@@ -1,5 +1,5 @@
 {
-  "model_name": "MachinaGuard Operational Anomaly Detector",
+  "model_name": "MachineGuard Operational Anomaly Detector",
   "model_version": "1.0.0",
   "algorithm": "IsolationForest (300 estimators, contamination=0.02)",
   "dataset_name": "UCI AI4I 2020 Predictive Maintenance Dataset",
