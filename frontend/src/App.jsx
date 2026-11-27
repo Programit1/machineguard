@@ -266,8 +266,6 @@ export default function App() {
         <Navbar
           title={pageInfo.title}
           subtitle={pageInfo.subtitle}
-          activeTab={activeTab}
-          onOpenSettings={() => setActiveTab('settings')}
         />
 
         <main className="flex-1 pb-12">
