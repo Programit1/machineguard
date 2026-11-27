@@ -28,10 +28,11 @@ async def lifespan(app: FastAPI):
         try:
             demo_machines = [
                 ("CNC-001", "Simulated CNC Milling Machine", "CNC Mill", "Bay 1 - Precision Milling Cell", "3-axis precision milling machine instrumented with AI4I physical telemetry sensors.", "M"),
-                ("CNC-101", "Vertical CNC Milling Center 1", "CNC Mill", "Bay A - Precision Machining Cell", "5-axis vertical machining center for titanium aerostructure components.", "M"),
-                ("PUMP-201", "High-Pressure Centrifugal Pump A", "Centrifugal Pump", "Utility Plant - Cooling Loop 2", "Variable-speed cooling fluid circulation pump rated for 350 GPM.", "L"),
-                ("PRESS-301", "Hydraulic Stamping Press 300T", "Hydraulic Press", "Stamping Line 3", "Heavy duty 300-ton hydraulic sheet metal forming press.", "H"),
-                ("COMP-401", "Rotary Screw Air Compressor B", "Air Compressor", "Compressor House 1", "Primary pneumatic supply rotary compressor operating at 7.5 bar nominal.", "M")
+                ("CNC-101", "5-Axis Vertical Machining Center", "CNC Mill", "Bay A - Precision Machining Cell", "5-axis vertical machining center for titanium aerostructure components.", "M"),
+                ("LATHE-201", "Precision CNC Turning Center", "CNC Lathe", "Bay B - Turning Cell 1", "High-torque slant-bed CNC turning center for continuous shaft machining.", "M"),
+                ("DRILL-301", "High-Speed CNC Drilling & Tapping Unit", "CNC Drilling Machine", "Bay B - Holemaking Cell 2", "Automated multi-spindle CNC drilling and precision tapping station.", "L"),
+                ("GRIND-401", "CNC Rotary Surface Grinder", "Surface Grinder", "Bay C - Finishing Cell 1", "Heavy-duty rotary surface grinder for hardened steel finishing passes.", "H"),
+                ("ROUTER-501", "Industrial 3-Axis CNC Router Spindle", "CNC Router", "Bay C - Composite Milling Cell", "High-speed electric routing spindle for composite contouring.", "L")
             ]
             for mid, name, mtype, loc, desc, tvar in demo_machines:
                 existing = db.query(Machine).filter(Machine.machine_id == mid).first()
@@ -60,12 +61,12 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(
-    title="MachinaGuard: AI-Driven Predictive Maintenance Platform",
+    title="MachineGuard: AI-Driven Predictive Maintenance Platform",
     description="""
     ## Industrial IoT Condition Monitoring, Anomaly Detection & RUL Platform
     Centralized API for real-time equipment telemetry ingestion, failure probability forecasting 
     (Random Forest), operational anomaly detection (Isolation Forest), Remaining Useful Life 
-    prediction (PHM 2010), and automated maintenance triage.
+    prediction (MachineGuard RUL Regressor), and automated maintenance triage.
     """,
     version="2.0.0",
     lifespan=lifespan
@@ -89,13 +90,10 @@ app.include_router(dashboard.router)
 app.include_router(ml_models.router)
 app.include_router(incidents.router)
 
-# Mount un-prefixed aliases for external verification test compatibility if needed
-app.include_router(machines.router, prefix="", tags=["Aliases"])
-
 @app.get("/", tags=["Health"])
 def root_endpoint():
     return {
-        "project": "MachinaGuard: AI-Driven Predictive Maintenance, RUL & Anomaly Detection Platform",
+        "project": "MachineGuard: AI-Driven Predictive Maintenance, RUL & Anomaly Detection Platform",
         "status": "online",
         "docs_url": "/docs",
         "api_version": "2.0.0"
@@ -134,7 +132,7 @@ def model_status():
         "dataset": ml_engine.metadata.get("dataset_name", "UCI AI4I 2020 Predictive Maintenance"),
         "anomaly_loaded": ml_engine.anomaly_service.is_loaded(),
         "rul_loaded": ml_engine.rul_service.is_loaded(),
-        "trained_at": ml_engine.metadata.get("trained_at_utc"),
+        "trained_at": ml_engine.metadata.get("training_date") or ml_engine.metadata.get("trained_at_utc"),
         "metrics": ml_engine.metadata.get("evaluation_metrics", {})
     }
 

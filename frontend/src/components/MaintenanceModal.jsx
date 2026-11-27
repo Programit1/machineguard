@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Wrench, X, CheckCircle, AlertTriangle } from 'lucide-react';
+import { Wrench, X, AlertTriangle } from 'lucide-react';
 import { recordMaintenance } from '../api';
 
 export default function MaintenanceModal({ isOpen, onClose, incident, machineId, onSuccess }) {

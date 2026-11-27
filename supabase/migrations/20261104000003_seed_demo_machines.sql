@@ -16,7 +16,7 @@ VALUES
     ),
     (
         'CNC-101',
-        'Vertical CNC Milling Center 1',
+        '5-Axis Vertical Machining Center',
         'CNC Mill',
         'Bay A - Precision Machining Cell',
         '5-axis vertical machining center for titanium aerostructure components.',
@@ -24,30 +24,39 @@ VALUES
         'ONLINE'
     ),
     (
-        'PUMP-201',
-        'High-Pressure Centrifugal Pump A',
-        'Centrifugal Pump',
-        'Utility Plant - Cooling Loop 2',
-        'Variable-speed cooling fluid circulation pump rated for 350 GPM.',
+        'LATHE-201',
+        'Precision CNC Turning Center',
+        'CNC Lathe',
+        'Bay B - Turning Cell 1',
+        'High-torque slant-bed CNC turning center for continuous shaft machining.',
+        'M',
+        'ONLINE'
+    ),
+    (
+        'DRILL-301',
+        'High-Speed CNC Drilling & Tapping Unit',
+        'CNC Drilling Machine',
+        'Bay B - Holemaking Cell 2',
+        'Automated multi-spindle CNC drilling and precision tapping station.',
         'L',
         'ONLINE'
     ),
     (
-        'PRESS-301',
-        'Hydraulic Stamping Press 300T',
-        'Hydraulic Press',
-        'Stamping Line 3',
-        'Heavy duty 300-ton hydraulic sheet metal forming press.',
+        'GRIND-401',
+        'CNC Rotary Surface Grinder',
+        'Surface Grinder',
+        'Bay C - Finishing Cell 1',
+        'Heavy-duty rotary surface grinder for hardened steel finishing passes.',
         'H',
         'ONLINE'
     ),
     (
-        'COMP-401',
-        'Rotary Screw Air Compressor B',
-        'Air Compressor',
-        'Compressor House 1',
-        'Primary pneumatic supply rotary compressor operating at 7.5 bar nominal.',
-        'M',
+        'ROUTER-501',
+        'Industrial 3-Axis CNC Router Spindle',
+        'CNC Router',
+        'Bay C - Composite Milling Cell',
+        'High-speed electric routing spindle for composite contouring.',
+        'L',
         'ONLINE'
     )
 ON CONFLICT (machine_id) DO UPDATE SET

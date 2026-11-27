@@ -2,19 +2,8 @@ import React, { useState, useEffect, useCallback, useRef, Component } from 'reac
 import {
   ArrowLeft,
   Clock,
-  Cpu,
-  RefreshCw,
   AlertTriangle,
-  CheckCircle2,
-  AlertOctagon,
-  TrendingUp,
   Activity,
-  Layers,
-  Thermometer,
-  RotateCw,
-  Gauge,
-  Shield,
-  Sliders,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -34,7 +23,6 @@ import {
   fetchMachineTelemetry,
   fetchMachinePredictions,
   fetchAlerts,
-  updateAlertStatus,
 } from '../api';
 
 function formatLocalTime(ts) {
@@ -45,7 +33,7 @@ function formatLocalTime(ts) {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return String(ts);
     return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  } catch (e) {
+  } catch {
     return String(ts);
   }
 }
@@ -58,7 +46,7 @@ function formatChartTime(ts) {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return '';
     return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  } catch (e) {
+  } catch {
     return '';
   }
 }
@@ -87,18 +75,18 @@ function formatContributingFactors(factors) {
 
 const DEFAULT_FLEET_METADATA = {
   'CNC-001': { name: 'Simulated CNC Milling Machine', machine_type: 'CNC Mill', type_variant: 'M', location: 'Bay 1 - Precision Milling Cell', description: '3-axis precision milling machine instrumented with AI4I physical telemetry sensors.' },
-  'CNC-101': { name: 'Vertical CNC Milling Center 1', machine_type: 'CNC Mill', type_variant: 'M', location: 'Bay A - Precision Machining Cell', description: '5-axis vertical machining center for titanium aerostructure components.' },
-  'PUMP-201': { name: 'High-Pressure Centrifugal Pump A', machine_type: 'Centrifugal Pump', type_variant: 'L', location: 'Utility Plant - Cooling Loop 2', description: 'Variable-speed cooling fluid circulation pump rated for 350 GPM.' },
-  'PRESS-301': { name: 'Hydraulic Stamping Press 300T', machine_type: 'Hydraulic Press', type_variant: 'H', location: 'Stamping Line 3', description: 'Heavy duty 300-ton hydraulic sheet metal forming press.' },
-  'COMP-401': { name: 'Rotary Screw Air Compressor B', machine_type: 'Air Compressor', type_variant: 'M', location: 'Compressor House 1', description: 'Primary pneumatic supply rotary compressor operating at 7.5 bar nominal.' },
-  'ROBOT-501': { name: '6-Axis Articulated Welding Robot', machine_type: 'Robotic Arm', type_variant: 'L', location: 'Assembly Cell 4', description: 'High-precision robotic welding arm equipped with load torque feedback.' }
+  'CNC-101': { name: '5-Axis Vertical Machining Center', machine_type: 'CNC Mill', type_variant: 'M', location: 'Bay A - Precision Machining Cell', description: '5-axis vertical machining center for titanium aerostructure components.' },
+  'LATHE-201': { name: 'Precision CNC Turning Center', machine_type: 'CNC Lathe', type_variant: 'M', location: 'Bay B - Turning Cell 1', description: 'High-torque slant-bed CNC turning center for continuous shaft machining.' },
+  'DRILL-301': { name: 'High-Speed CNC Drilling & Tapping Unit', machine_type: 'CNC Drilling Machine', type_variant: 'L', location: 'Bay B - Holemaking Cell 2', description: 'Automated multi-spindle CNC drilling and precision tapping station.' },
+  'GRIND-401': { name: 'CNC Rotary Surface Grinder', machine_type: 'Surface Grinder', type_variant: 'H', location: 'Bay C - Finishing Cell 1', description: 'Heavy-duty rotary surface grinder for hardened steel finishing passes.' },
+  'ROUTER-501': { name: 'Industrial 3-Axis CNC Router Spindle', machine_type: 'CNC Router', type_variant: 'L', location: 'Bay C - Composite Milling Cell', description: 'High-speed electric routing spindle for composite contouring.' }
 };
 
 function getFallbackMachine(mid) {
   if (!mid) return null;
   const meta = DEFAULT_FLEET_METADATA[mid.toUpperCase()] || {
-    name: `Industrial Equipment ${mid}`,
-    machine_type: 'Industrial Machine',
+    name: `CNC Spindle Unit ${mid}`,
+    machine_type: 'CNC Mill',
     type_variant: 'M',
     location: 'Production Floor'
   };
@@ -261,15 +249,6 @@ function MachineDetailContent({ machineId, initialMachine, onBack }) {
     return () => clearInterval(timer);
   }, [loadData]);
 
-  const handleResolveAlert = async (alertId) => {
-    try {
-      await updateAlertStatus(alertId, 'RESOLVED');
-      await loadData();
-    } catch (err) {
-      console.error('Failed to resolve alert:', err);
-    }
-  };
-
   if (loading && !machine) {
     return (
       <div className="flex h-96 flex-col items-center justify-center gap-3 text-slate-500">
@@ -314,18 +293,22 @@ function MachineDetailContent({ machineId, initialMachine, onBack }) {
     latestPred?.failure_probability !== null && latestPred?.failure_probability !== undefined
       ? latestPred.failure_probability
       : null;
-  const failurePct =
-    typeof rawProb === 'number' && !isNaN(rawProb)
-      ? rawProb <= 1.0
-        ? rawProb * 100.0
-        : rawProb
-      : 0.0;
+  const isPredValid =
+    latestPred?.prediction_available !== 0 &&
+    latestPred?.prediction_available !== false &&
+    typeof rawProb === 'number' &&
+    !isNaN(rawProb) &&
+    rawProb >= 0;
+  const failurePct = isPredValid
+    ? rawProb <= 1.0
+      ? rawProb * 100.0
+      : rawProb
+    : 0.0;
   const riskCat = latestPred?.risk_category || 'Low';
 
   // Anomaly status
   const isAnomaly = Boolean(latestPred?.anomaly || latestPred?.anomaly_detected);
   const anomScore = latestPred?.anomaly_score;
-  const anomLabel = latestPred?.anomaly_label || (isAnomaly ? 'Anomaly' : 'Normal');
 
   // RUL status
   const rulCycles = latestPred?.estimated_remaining_cuts;
@@ -357,7 +340,6 @@ function MachineDetailContent({ machineId, initialMachine, onBack }) {
       air_temp_c: airC,
       proc_temp_c: procC,
       vibration: typeof t?.vibration === 'number' ? t.vibration : null,
-      pressure: typeof t?.pressure === 'number' ? t.pressure : null,
     };
   });
 
@@ -523,13 +505,17 @@ function MachineDetailContent({ machineId, initialMachine, onBack }) {
               <div className="text-[10px] text-slate-400">mm/s (&lt; 5.0)</div>
             </div>
 
-            {/* Pressure */}
+            {/* Shaft Power */}
             <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-xs">
-              <div className="text-[11px] text-slate-500 font-medium">Line Pressure</div>
+              <div className="text-[11px] text-slate-500 font-medium">Shaft Power</div>
               <div className="mt-1 text-lg font-bold font-mono text-slate-900">
-                {typeof latestReading?.pressure === 'number' ? `${latestReading.pressure.toFixed(1)}` : '—'}
+                {typeof latestReading?.power_consumption === 'number'
+                  ? `${latestReading.power_consumption.toFixed(2)}`
+                  : typeof latestReading?.torque === 'number' && typeof latestReading?.rotational_speed === 'number'
+                    ? `${((latestReading.torque * latestReading.rotational_speed * 2 * Math.PI) / 60 / 1000).toFixed(2)}`
+                    : '—'}
               </div>
-              <div className="text-[10px] text-slate-400">bar</div>
+              <div className="text-[10px] text-slate-400">kW (3.5–9.0)</div>
             </div>
           </div>
         ) : (
@@ -776,17 +762,17 @@ function MachineDetailContent({ machineId, initialMachine, onBack }) {
                     <>
                       Estimated{' '}
                       <span className="font-mono font-bold text-slate-900">{Math.round(rulCycles)}</span>{' '}
-                      production cycles remaining before cutting tool degradation reaches the critical 240-minute replacement limit.
+                      production cycles remaining before reaching predicted end-of-life degradation based on tool wear, vibration, torque, speed, and thermal trends.
                     </>
                   ) : (
-                    'Unavailable: Tooling telemetry channels are not instrumented for this equipment type or tool wear sensor channel is inactive.'
+                    'Unavailable: Required RUL operational sensor channels are inactive for this equipment record.'
                   )}
                 </p>
                 <div className="pt-1 text-[11px] text-slate-700 font-medium">
                   <span className="font-semibold text-slate-900">Recommended action:</span>{' '}
                   {typeof rulCycles === 'number' && rulCycles < 50
-                    ? 'Schedule immediate cutting insert changeout before next production batch.'
-                    : 'Continue standard operations; re-evaluate tool wear on shift transition.'}
+                    ? 'Schedule immediate preventive maintenance and cutting insert inspection before the next production batch.'
+                    : 'Continue standard operations; re-evaluate component wear on shift transition.'}
                 </div>
               </div>
             </div>
@@ -800,15 +786,15 @@ function MachineDetailContent({ machineId, initialMachine, onBack }) {
               <div className="mt-2 space-y-1 text-[11px] font-mono text-slate-600 bg-slate-50 p-2.5 rounded border border-slate-100">
                 <div className="flex justify-between">
                   <span>Model:</span>
-                  <span className="font-bold text-slate-800">PHM 2010 Tool Wear Regressor</span>
+                  <span className="font-bold text-slate-800">MachineGuard RUL Regressor</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Training Dataset:</span>
-                  <span>PHM 2010 CNC High-Speed Milling</span>
+                  <span>100-Unit Run-to-Failure Dataset</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>End-of-Life Boundary:</span>
-                  <span>240 min Flank Wear</span>
+                  <span>Validation Accuracy:</span>
+                  <span>R² = 0.906 (MAE: 16.1 cycles)</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Model Availability:</span>
@@ -1000,14 +986,6 @@ function MachineDetailContent({ machineId, initialMachine, onBack }) {
                       dataKey="vibration"
                       name="Vibration (mm/s)"
                       stroke="#ea580c"
-                      strokeWidth={2}
-                      dot={false}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="pressure"
-                      name="Pressure (bar)"
-                      stroke="#0284c7"
                       strokeWidth={2}
                       dot={false}
                     />

@@ -124,15 +124,18 @@ def update_machine(db: Session, machine_id: str, machine_update: MachineUpdate) 
     return db_machine
 
 def delete_machine(db: Session, machine_id: str) -> bool:
-    db_machine = get_machine(db, machine_id)
+    mid = machine_id.strip().upper()
+    db_machine = get_machine(db, mid)
     if not db_machine:
         return False
-        
-    # Delete related readings, predictions, and alerts
-    db.query(SensorReading).filter(SensorReading.machine_id == machine_id).delete()
-    db.query(Prediction).filter(Prediction.machine_id == machine_id).delete()
-    db.query(Alert).filter(Alert.machine_id == machine_id).delete()
-    db.query(MaintenanceLog).filter(MaintenanceLog.machine_id == machine_id).delete()
+
+    # Explicitly delete child records across all tables (safe for both PostgreSQL and SQLite)
+    db.query(IncidentVerification).filter(IncidentVerification.machine_id == mid).delete()
+    db.query(Incident).filter(Incident.machine_id == mid).delete()
+    db.query(MaintenanceLog).filter(MaintenanceLog.machine_id == mid).delete()
+    db.query(Alert).filter(Alert.machine_id == mid).delete()
+    db.query(Prediction).filter(Prediction.machine_id == mid).delete()
+    db.query(SensorReading).filter(SensorReading.machine_id == mid).delete()
     db.delete(db_machine)
     db.commit()
     return True
@@ -207,7 +210,7 @@ def save_telemetry_and_predict(db: Session, telemetry_in: TelemetryCreate) -> Tu
         tool_wear=round(float(tool_wear), 1) if tool_wear is not None else None,
         temperature=round(float(temp), 2) if temp is not None else 0.0,
         vibration=round(float(vibe), 2) if vibe is not None else 0.0,
-        pressure=round(float(press), 2) if press is not None else 0.0,
+        pressure=round(float(press), 2) if press is not None else None,
         power_consumption=round(float(pwr), 2) if pwr is not None else 0.0,
         operating_load=round(float(load), 2) if load is not None else 0.0
     )
@@ -226,6 +229,7 @@ def save_telemetry_and_predict(db: Session, telemetry_in: TelemetryCreate) -> Tu
         torque=torque,
         tool_wear=tool_wear,
         type_variant=tvar,
+        cycle=telemetry_in.cycle,
         temperature=temp,
         vibration=vibe,
         pressure=press,
@@ -527,6 +531,10 @@ def get_dashboard_summary(db: Session) -> Dict[str, Any]:
         .filter(func.lower(Alert.status) == "active")\
         .scalar() or 0
 
+    active_incidents_count = db.query(func.count(Incident.id))\
+        .filter(func.lower(Incident.status) != "resolved")\
+        .scalar() or 0
+
     recent_alerts = db.query(Alert)\
         .order_by(Alert.timestamp.desc())\
         .limit(10)\
@@ -537,6 +545,11 @@ def get_dashboard_summary(db: Session) -> Dict[str, Any]:
         .limit(15)\
         .all()
 
+    recent_incidents = db.query(Incident)\
+        .order_by(Incident.created_at.desc(), Incident.id.desc())\
+        .limit(10)\
+        .all()
+
     return {
         "total_machines": total_machines,
         "online_machines": online_machines,
@@ -545,9 +558,11 @@ def get_dashboard_summary(db: Session) -> Dict[str, Any]:
         "high_risk_machines": high_risk_machines,
         "critical_risk_machines": critical_risk_machines,
         "active_alerts_count": active_alerts_count,
+        "active_incidents_count": active_incidents_count,
         "risk_distribution": risk_dist,
         "recent_alerts": recent_alerts,
-        "recent_telemetry": recent_telemetry
+        "recent_telemetry": recent_telemetry,
+        "recent_incidents": recent_incidents
     }
 
 # --- Incident Management & Verification CRUD ---

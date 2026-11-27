@@ -42,7 +42,30 @@ BEGIN
     END IF;
 END $$;
 
--- 5. REPLICA IDENTITY FULL for seamless Realtime updates
+-- 5. Child-table DELETE policies so machine cascade deletion works cleanly under RLS
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'sensor_readings' AND policyname = 'public_delete_readings') THEN
+        CREATE POLICY public_delete_readings ON sensor_readings FOR DELETE TO anon, authenticated USING (true);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'predictions' AND policyname = 'public_delete_predictions') THEN
+        CREATE POLICY public_delete_predictions ON predictions FOR DELETE TO anon, authenticated USING (true);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'alerts' AND policyname = 'public_delete_alerts') THEN
+        CREATE POLICY public_delete_alerts ON alerts FOR DELETE TO anon, authenticated USING (true);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'incidents' AND policyname = 'public_delete_incidents') THEN
+        CREATE POLICY public_delete_incidents ON incidents FOR DELETE TO anon, authenticated USING (true);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'maintenance_logs' AND policyname = 'public_delete_maintenance') THEN
+        CREATE POLICY public_delete_maintenance ON maintenance_logs FOR DELETE TO anon, authenticated USING (true);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'incident_verifications' AND policyname = 'public_delete_verifications') THEN
+        CREATE POLICY public_delete_verifications ON incident_verifications FOR DELETE TO anon, authenticated USING (true);
+    END IF;
+END $$;
+
+-- 6. REPLICA IDENTITY FULL for seamless Realtime updates
 ALTER TABLE machines REPLICA IDENTITY FULL;
 ALTER TABLE alerts REPLICA IDENTITY FULL;
 ALTER TABLE incidents REPLICA IDENTITY FULL;

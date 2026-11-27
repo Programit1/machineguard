@@ -6,7 +6,6 @@ import {
   Wrench,
   Activity,
   Shield,
-  Radio,
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -106,7 +105,7 @@ export default function Sidebar({
 
       {/* System Status Footer */}
       <div
-        onClick={() => onTabChange('system-status')}
+        onClick={() => setActiveTab('system-status')}
         className="p-3 border-t border-slate-200 bg-slate-50/80 cursor-pointer hover:bg-slate-100 transition-colors"
         title="View detailed System Infrastructure & Service Status"
       >

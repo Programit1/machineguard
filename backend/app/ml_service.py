@@ -23,16 +23,6 @@ AI4I_COLUMNS = [
     "Tool wear [min]"
 ]
 
-PHM_REQUIRED_FEATURES = [
-    "force_x_rms",
-    "force_y_rms",
-    "force_z_rms",
-    "vibration_x_rms",
-    "vibration_y_rms",
-    "vibration_z_rms",
-    "ae_rms"
-]
-
 
 class FailurePredictionService:
     """
@@ -386,6 +376,7 @@ class MLPredictionEngine:
                 torque: Optional[float] = None,
                 tool_wear: Optional[float] = None,
                 type_variant: str = "M",
+                cycle: Optional[int] = None,
                 temperature: Optional[float] = None,
                 vibration: Optional[float] = None,
                 pressure: Optional[float] = None,
@@ -417,7 +408,7 @@ class MLPredictionEngine:
                 "anomaly_label": "Normal",
                 "rul_available": False,
                 "estimated_remaining_cuts": None,
-                "rul_unit": "machining cuts",
+                "rul_unit": "cycles",
                 "contributing_factors": [
                     f"Prediction unavailable for this reading: missing required AI4I physical features ({', '.join(missing_fields)})."
                 ],
@@ -435,7 +426,7 @@ class MLPredictionEngine:
                 "anomaly_label": "Normal",
                 "rul_available": False,
                 "estimated_remaining_cuts": None,
-                "rul_unit": "machining cuts",
+                "rul_unit": "cycles",
                 "contributing_factors": ["ML failure model artifact not loaded in backend."],
                 "recommendation": "Verify model artifacts exist in ml/models/ directory."
             }
@@ -480,15 +471,20 @@ class MLPredictionEngine:
         )
         if has_rul_features and self.rul_service.is_loaded():
             try:
+                variant_to_ctrl = {"L": "A", "M": "B", "H": "C"}
+                mapped_ctrl = variant_to_ctrl.get((type_variant or "M").strip().upper(), "A")
+                eff_cycle = float(cycle) if cycle is not None else (
+                    max(1.0, float(tool_wear) * 0.8) if (float(tool_wear) > 0) else 1.0
+                )
                 rul_data = {
-                    "cycle": max(1.0, float(tool_wear) * 0.8) if (float(tool_wear) > 0) else 1.0,
+                    "cycle": eff_cycle,
                     "tool_wear_min": float(tool_wear),
                     "vibration_mm_s": float(vibration),
                     "torque_nm": float(torque),
                     "process_temperature_k": float(process_temperature),
                     "air_temperature_k": float(air_temperature),
                     "rotational_speed_rpm": float(rotational_speed),
-                    "control_type": type_variant or "A"
+                    "control_type": mapped_ctrl
                 }
                 rul_res = self.rul_service.predict(rul_data)
                 if isinstance(rul_res, dict):

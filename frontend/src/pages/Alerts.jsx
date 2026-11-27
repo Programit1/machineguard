@@ -1,19 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Bell,
   CheckCircle,
-  AlertTriangle,
   AlertOctagon,
   Clock,
   Wrench,
   Cpu,
-  Check,
   ArrowRight,
   Filter,
   ShieldAlert,
   Flame,
-  Activity,
-  Zap,
 } from 'lucide-react';
 import {
   fetchAlerts,
@@ -44,7 +40,6 @@ export default function Alerts({ onSelectMachine }) {
   const [incidents, setIncidents] = useState([]);
   const [verificationsMap, setVerificationsMap] = useState({});
   const [machines, setMachines] = useState([]);
-  const [loading, setLoading] = useState(true);
 
   // Filters
   const [incidentStatusFilter, setIncidentStatusFilter] = useState('all');
@@ -55,7 +50,7 @@ export default function Alerts({ onSelectMachine }) {
   const [isMaintenanceModalOpen, setIsMaintenanceModalOpen] = useState(false);
   const [activeIncidentForMaintenance, setActiveIncidentForMaintenance] = useState(null);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const [alertData, incidentData, machineData] = await Promise.all([
         fetchAlerts(alertStatusFilter === 'all' ? null : alertStatusFilter),
@@ -84,16 +79,14 @@ export default function Alerts({ onSelectMachine }) {
       setVerificationsMap(vMap);
     } catch (err) {
       console.error('Failed to load alerts & incidents:', err);
-    } finally {
-      setLoading(false);
     }
-  };
+  }, [alertStatusFilter, incidentStatusFilter]);
 
   useEffect(() => {
     loadData();
-    const interval = setInterval(loadData, 2000);
+    const interval = setInterval(loadData, 5000);
     return () => clearInterval(interval);
-  }, [incidentStatusFilter, alertStatusFilter]);
+  }, [loadData]);
 
   const handleAlertResolve = async (alertId) => {
     try {
@@ -273,10 +266,14 @@ export default function Alerts({ onSelectMachine }) {
                 else if (isPending) statusBadgeClass = 'bg-indigo-100 text-indigo-800 border-indigo-200 animate-pulse';
                 else if (isResolved) statusBadgeClass = 'bg-emerald-100 text-emerald-800 border-emerald-200';
 
-                // Parse triggering values
+                // Parse triggering values safely (handles JSON string or object)
                 let trigValues = {};
                 try {
-                  trigValues = JSON.parse(inc.triggering_values || '{}');
+                  if (inc.triggering_values && typeof inc.triggering_values === 'object') {
+                    trigValues = inc.triggering_values;
+                  } else {
+                    trigValues = JSON.parse(inc.triggering_values || '{}');
+                  }
                 } catch {
                   trigValues = {};
                 }

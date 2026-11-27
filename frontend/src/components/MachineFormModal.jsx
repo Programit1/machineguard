@@ -52,14 +52,10 @@ export default function MachineFormModal({
 
   const machineTypes = [
     'CNC Mill',
-    'Centrifugal Pump',
-    'Hydraulic Press',
-    'Air Compressor',
-    'Industrial Turbofan',
-    'Robotic Arm',
-    'Conveyor Drive',
     'CNC Lathe',
-    'Injection Molder',
+    'CNC Drilling Machine',
+    'Surface Grinder',
+    'CNC Router',
   ];
 
   const handleSubmit = async (e) => {
@@ -131,7 +127,7 @@ export default function MachineFormModal({
             <input
               type="text"
               disabled={isEdit}
-              placeholder="e.g. CNC-102, PUMP-202, PRESS-302"
+              placeholder="e.g. CNC-102, LATHE-202, DRILL-302"
               value={formData.machine_id}
               onChange={(e) => setFormData({ ...formData, machine_id: e.target.value.toUpperCase() })}
               className={`w-full rounded-md border px-3 py-2 text-xs font-mono text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-600 ${
@@ -209,7 +205,7 @@ export default function MachineFormModal({
             </label>
             <textarea
               rows={2}
-              placeholder="Rated continuous torque, cooling loop specifications, duty cycle notes..."
+              placeholder="Rated spindle RPM (1,200–2,200 rpm), continuous torque, cooling specs..."
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-600"

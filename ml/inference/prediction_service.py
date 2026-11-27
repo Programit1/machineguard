@@ -138,7 +138,7 @@ class FailurePredictionService:
             factors.append("Heat Dissipation Anomaly (Inadequate thermal dissipation)")
             rec = "Thermal dissipation limit reached. Check spindle cooling lines."
         if tool_wear_val >= 200:
-            factors.append("Tool Wear Anomaly (Flank wear near EOL threshold)")
+            factors.append("Tool Wear Anomaly (approaching 240 min end-of-life limit)")
             rec = "Tool wear limit reached (>=200 min). Schedule cutting insert replacement."
 
         return {

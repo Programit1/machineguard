@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Cpu,
   ShieldCheck,
@@ -7,20 +7,12 @@ import {
   Bell,
   ArrowRight,
   Clock,
-  ServerOff,
-  RefreshCw,
-  Gauge,
-  Thermometer,
-  RotateCw,
   Activity,
-  Layers,
   Radio,
-  CheckCircle2,
 } from 'lucide-react';
 
 import RiskBadge from '../components/RiskBadge';
 import StatusBadge from '../components/StatusBadge';
-import { API_BASE } from '../api';
 
 function formatLocalTime(ts) {
   if (!ts) return 'Awaiting telemetry';
@@ -43,12 +35,17 @@ function formatRelativeTime(ts) {
 export default function Dashboard({
   summary,
   machines = [],
-  backendOnline = true,
-  onRetry,
   onSelectMachine,
   onNavigateToMachines,
   onNavigateToAlerts,
 }) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 5000);
+    return () => clearInterval(id);
+  }, []);
+
   // Loading State
   if (!summary) {
     return (
@@ -64,17 +61,17 @@ export default function Dashboard({
   const runningMachines = summary.online_machines || machines.filter(m => m.is_online).length;
   const warningMachines = summary.attention_machines || 0;
   const criticalMachines = summary.critical_risk_machines || 0;
-  const totalActiveAlerts = summary.active_alerts_count || 0;
+  const totalActiveAlerts = Math.max(summary.active_alerts_count || 0, summary.active_incidents_count || 0);
 
   // Primary two monitored machine cards as specified
   const primaryMachines = machines.slice(0, 2);
 
   // Overall Fleet Health status (only elevate to warning/critical if there are active unresolved alerts)
   const fleetHealth = (totalActiveAlerts > 0 && criticalMachines > 0)
-    ? { title: 'Critical Attention Required', color: 'bg-rose-50 border-rose-200 text-rose-800', desc: `${criticalMachines} machinery unit(s) report active safety alarms.` }
+    ? { title: 'Critical Attention Required', color: 'bg-rose-50 border-rose-200 text-rose-800', desc: `${criticalMachines} machinery unit(s) report active safety alarms.`, level: 'critical' }
     : (totalActiveAlerts > 0 && warningMachines > 0)
-    ? { title: 'Advisory / Maintenance Review', color: 'bg-amber-50 border-amber-200 text-amber-800', desc: `${warningMachines} unit(s) exhibit elevated risk or statistical operational anomalies.` }
-    : { title: 'Nominal Fleet Condition', color: 'bg-emerald-50 border-emerald-200 text-emerald-800', desc: 'All monitored assets are operating within standard mechanical and thermal tolerances.' };
+    ? { title: 'Advisory / Maintenance Review', color: 'bg-amber-50 border-amber-200 text-amber-800', desc: `${warningMachines} unit(s) exhibit elevated risk or statistical operational anomalies.`, level: 'warning' }
+    : { title: 'Nominal Fleet Condition', color: 'bg-emerald-50 border-emerald-200 text-emerald-800', desc: 'All monitored assets are operating within standard mechanical and thermal tolerances.', level: 'healthy' };
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
@@ -111,9 +108,9 @@ export default function Dashboard({
       <div className={`rounded-xl border p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${fleetHealth.color}`}>
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white shadow-xs border border-inherit shrink-0">
-            {criticalMachines > 0 ? (
+            {fleetHealth.level === 'critical' ? (
               <AlertOctagon className="h-5 w-5 text-rose-600" />
-            ) : warningMachines > 0 ? (
+            ) : fleetHealth.level === 'warning' ? (
               <AlertTriangle className="h-5 w-5 text-amber-600" />
             ) : (
               <ShieldCheck className="h-5 w-5 text-emerald-600" />
@@ -234,21 +231,24 @@ export default function Dashboard({
               const reading = m.latest_reading;
               const pred = m.latest_prediction;
               const riskCat = pred ? pred.risk_category : 'Low';
-              const rawProb = pred?.failure_probability !== null && pred?.failure_probability !== undefined
-                ? pred.failure_probability
+              const isPredValid =
+                pred &&
+                pred.prediction_available !== 0 &&
+                pred.prediction_available !== false &&
+                typeof pred.failure_probability === 'number' &&
+                pred.failure_probability >= 0;
+              const probPct = isPredValid
+                ? (pred.failure_probability <= 1.0 ? pred.failure_probability * 100.0 : pred.failure_probability)
                 : 0.0;
-              const probPct = rawProb <= 1.0 ? rawProb * 100.0 : rawProb;
 
               const isAnomaly = Boolean(pred?.anomaly || pred?.anomaly_detected);
-              const anomScore = pred?.anomaly_score;
-              const anomLabel = pred?.anomaly_label || (isAnomaly ? 'Anomaly' : 'Normal');
 
               const rulCycles = pred?.estimated_remaining_cuts;
               const rulUnit = pred?.rul_unit || 'cycles';
 
               const ts = reading?.timestamp || pred?.timestamp;
               const iso = ts ? ((!String(ts).endsWith('Z') && !String(ts).includes('+')) ? `${ts}Z` : ts) : null;
-              const deltaSec = iso ? Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000)) : 999;
+              const deltaSec = iso ? Math.max(0, Math.round((nowMs - new Date(iso).getTime()) / 1000)) : 999;
               const isStale = deltaSec > 45;
               const isActuallyOnline = m.is_online && !isStale;
 
@@ -349,7 +349,7 @@ export default function Dashboard({
                         <div className="rounded-md border border-slate-100 bg-slate-50/70 p-2 text-center">
                           <div className="text-[10px] text-slate-500">Speed</div>
                           <div className="mt-0.5 font-mono text-xs font-bold text-slate-900">
-                            {reading.rotational_speed !== null ? `${Math.round(reading.rotational_speed)}` : '—'}
+                            {typeof reading.rotational_speed === 'number' ? `${Math.round(reading.rotational_speed)}` : '—'}
                           </div>
                           <div className="text-[9px] text-slate-400">rpm</div>
                         </div>
@@ -357,7 +357,7 @@ export default function Dashboard({
                         <div className="rounded-md border border-slate-100 bg-slate-50/70 p-2 text-center">
                           <div className="text-[10px] text-slate-500">Torque</div>
                           <div className="mt-0.5 font-mono text-xs font-bold text-slate-900">
-                            {reading.torque !== null ? `${reading.torque.toFixed(1)}` : '—'}
+                            {typeof reading.torque === 'number' ? `${reading.torque.toFixed(1)}` : '—'}
                           </div>
                           <div className="text-[9px] text-slate-400">Nm</div>
                         </div>
@@ -365,7 +365,7 @@ export default function Dashboard({
                         <div className="rounded-md border border-slate-100 bg-slate-50/70 p-2 text-center">
                           <div className="text-[10px] text-slate-500">Tool Wear</div>
                           <div className="mt-0.5 font-mono text-xs font-bold text-slate-900">
-                            {reading.tool_wear !== null ? `${Math.round(reading.tool_wear)}` : '—'}
+                            {typeof reading.tool_wear === 'number' ? `${Math.round(reading.tool_wear)}` : '—'}
                           </div>
                           <div className="text-[9px] text-slate-400">min</div>
                         </div>
@@ -373,9 +373,9 @@ export default function Dashboard({
                         <div className="rounded-md border border-slate-100 bg-slate-50/70 p-2 text-center">
                           <div className="text-[10px] text-slate-500">Process Temp</div>
                           <div className="mt-0.5 font-mono text-xs font-bold text-slate-900">
-                            {reading.temperature !== null
+                            {typeof reading.temperature === 'number'
                               ? `${reading.temperature.toFixed(1)}°`
-                              : reading.process_temperature
+                              : typeof reading.process_temperature === 'number'
                                 ? `${(reading.process_temperature - 273.15).toFixed(1)}°`
                                 : '—'}
                           </div>
@@ -385,17 +385,21 @@ export default function Dashboard({
                         <div className="rounded-md border border-slate-100 bg-slate-50/70 p-2 text-center">
                           <div className="text-[10px] text-slate-500">Vibration</div>
                           <div className="mt-0.5 font-mono text-xs font-bold text-slate-900">
-                            {reading.vibration !== null ? `${reading.vibration.toFixed(2)}` : '—'}
+                            {typeof reading.vibration === 'number' ? `${reading.vibration.toFixed(2)}` : '—'}
                           </div>
                           <div className="text-[9px] text-slate-400">mm/s</div>
                         </div>
 
                         <div className="rounded-md border border-slate-100 bg-slate-50/70 p-2 text-center">
-                          <div className="text-[10px] text-slate-500">Pressure</div>
+                          <div className="text-[10px] text-slate-500">Power</div>
                           <div className="mt-0.5 font-mono text-xs font-bold text-slate-900">
-                            {reading.pressure !== null ? `${reading.pressure.toFixed(1)}` : '—'}
+                            {typeof reading.power_consumption === 'number'
+                              ? `${reading.power_consumption.toFixed(1)}`
+                              : typeof reading.torque === 'number' && typeof reading.rotational_speed === 'number'
+                                ? `${((reading.torque * reading.rotational_speed * 2 * Math.PI) / 60 / 1000).toFixed(1)}`
+                                : '—'}
                           </div>
-                          <div className="text-[9px] text-slate-400">bar</div>
+                          <div className="text-[9px] text-slate-400">kW</div>
                         </div>
                       </div>
                     ) : (

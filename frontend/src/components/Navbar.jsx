@@ -1,5 +1,4 @@
 import React from 'react';
-import { CloudCheck, Radio } from 'lucide-react';
 
 export default function Navbar({
   title,

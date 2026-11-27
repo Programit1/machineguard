@@ -1,12 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Wrench,
   CheckCircle,
   AlertTriangle,
   Clock,
-  Cpu,
   Search,
-  Filter,
   RefreshCw,
   FileText,
 } from 'lucide-react';
@@ -34,7 +32,7 @@ export default function MaintenanceHistory({ onSelectMachine }) {
   const [selectedMachine, setSelectedMachine] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const loadHistory = async () => {
+  const loadHistory = useCallback(async () => {
     try {
       setLoading(true);
       const [mLogs, mList, allIncidents] = await Promise.all([
@@ -74,11 +72,11 @@ export default function MaintenanceHistory({ onSelectMachine }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedMachine]);
 
   useEffect(() => {
     loadHistory();
-  }, [selectedMachine]);
+  }, [loadHistory]);
 
   const filteredLogs = logs.filter((l) => {
     if (searchQuery.trim()) {
@@ -163,7 +161,6 @@ export default function MaintenanceHistory({ onSelectMachine }) {
               const verif = log.incident_id ? verificationsMap[log.incident_id] : null;
               const isResolved = verif?.status === 'RESOLVED' || inc?.status === 'Resolved';
               const isFailed = verif?.status === 'NOT FIXED' || inc?.status === 'Not Fixed';
-              const isPending = !isResolved && !isFailed;
 
               return (
                 <div key={log.id} className="p-4 hover:bg-slate-50/60 transition-colors space-y-3">

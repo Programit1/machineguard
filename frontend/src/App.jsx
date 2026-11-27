@@ -10,7 +10,7 @@ import MachineDetail from './pages/MachineDetail';
 import Alerts from './pages/Alerts';
 import MaintenanceHistory from './pages/MaintenanceHistory';
 import SystemStatus from './pages/SystemStatus';
-import { supabase } from './supabaseClient';
+import { supabase, isSupabaseConfigured } from './supabaseClient';
 
 import {
   fetchDashboardSummary,
@@ -19,7 +19,6 @@ import {
   createMachine,
   updateMachine,
   deleteMachine,
-  updateAlertStatus,
   checkBackendHealth,
 } from './api';
 
@@ -31,7 +30,6 @@ export default function App() {
   // Core Data State
   const [summary, setSummary] = useState(null);
   const [machines, setMachines] = useState([]);
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [backendOnline, setBackendOnline] = useState(true);
   const [cloudOnline, setCloudOnline] = useState(true);
   const [lastUpdated, setLastUpdated] = useState(null);
@@ -55,7 +53,6 @@ export default function App() {
 
   const loadData = useCallback(async () => {
     try {
-      setIsRefreshing(true);
       const [sumRes, mList, healthRes, alertsRes] = await Promise.all([
         fetchDashboardSummary(),
         fetchMachines(),
@@ -85,8 +82,6 @@ export default function App() {
     } catch (err) {
       console.warn('Backend polling warning:', err);
       setBackendOnline(false);
-    } finally {
-      setIsRefreshing(false);
     }
   }, []);
 
@@ -102,33 +97,31 @@ export default function App() {
     return () => clearInterval(interval);
   }, [loadData, activeTab]);
 
-  // Supabase Realtime live subscription for instant updates on all tables
+  // Supabase Realtime live subscription (debounced to prevent burst refetch storms)
   useEffect(() => {
     if (!supabase) return;
 
+    let debounceTimer = null;
+    const scheduleReload = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        loadData();
+      }, 300);
+    };
+
     const channel = supabase
       .channel('machineguard-realtime-all')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'sensor_readings' }, () => {
-        loadData();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'predictions' }, () => {
-        loadData();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'alerts' }, () => {
-        loadData();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'incidents' }, () => {
-        loadData();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'maintenance_logs' }, () => {
-        loadData();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'incident_verifications' }, () => {
-        loadData();
-      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'machines' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'sensor_readings' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'predictions' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'alerts' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'incidents' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'maintenance_logs' }, scheduleReload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'incident_verifications' }, scheduleReload)
       .subscribe();
 
     return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
       supabase.removeChannel(channel);
     };
   }, [loadData]);
@@ -190,16 +183,6 @@ export default function App() {
     } catch (err) {
       showFeedback(err.message, 'error');
       await loadData();
-    }
-  };
-
-  const handleUpdateAlertStatus = async (alertId, newStatus) => {
-    try {
-      await updateAlertStatus(alertId, newStatus);
-      showFeedback(`Alert #${alertId} marked as ${newStatus}.`, 'success');
-      await loadData();
-    } catch (err) {
-      showFeedback(err.message, 'error');
     }
   };
 
@@ -279,11 +262,12 @@ export default function App() {
           setActiveTab(tab);
         }}
         activeAlertsCount={
-          // Calculate true unresolved items: filter case-insensitively for non-resolved incidents/alerts
           Math.max(
+            summary?.active_alerts_count || 0,
+            summary?.active_incidents_count || 0,
             (summary?.recent_alerts || []).filter((a) => a && String(a.status || '').toUpperCase() === 'ACTIVE').length,
             (summary?.recent_incidents || []).filter((i) => i && String(i.status || '').toUpperCase() !== 'RESOLVED').length
-          ) || (summary?.active_alerts_count || 0)
+          )
         }
         activeIncidentsCount={0}
         backendOnline={backendOnline}
@@ -342,7 +326,7 @@ export default function App() {
           )}
 
           {activeTab === 'maintenance-history' && (
-            <MaintenanceHistory />
+            <MaintenanceHistory onSelectMachine={handleSelectMachine} />
           )}
 
           {activeTab === 'system-status' && (

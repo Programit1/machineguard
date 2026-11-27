@@ -7,10 +7,7 @@ import {
   Edit,
   ArrowRight,
   MapPin,
-  Clock,
   AlertTriangle,
-  RotateCcw,
-  Zap,
 } from 'lucide-react';
 import RiskBadge from '../components/RiskBadge';
 import StatusBadge from '../components/StatusBadge';
@@ -107,8 +104,15 @@ export default function Machines({
           const reading = m.latest_reading;
           const pred = m.latest_prediction;
           const riskCat = pred ? pred.risk_category : 'Low';
-          const prob = pred ? pred.failure_probability : 0.0;
-          const hasAI4I = reading && reading.rotational_speed !== null && reading.rotational_speed !== undefined;
+          const prob =
+            pred &&
+            pred.prediction_available !== 0 &&
+            pred.prediction_available !== false &&
+            typeof pred.failure_probability === 'number' &&
+            pred.failure_probability >= 0
+              ? pred.failure_probability
+              : null;
+          const hasAI4I = reading && typeof reading.rotational_speed === 'number';
 
           return (
             <div
@@ -170,20 +174,20 @@ export default function Machines({
                         </div>
                         <div className="flex justify-between border-b border-slate-200 pb-1">
                           <span className="text-slate-500">Torque</span>
-                          <span className={`font-mono font-semibold ${reading.torque > 55 ? 'text-amber-700' : 'text-slate-800'}`}>
-                            {reading.torque.toFixed(1)} Nm
+                          <span className={`font-mono font-semibold ${typeof reading.torque === 'number' && reading.torque > 55 ? 'text-amber-700' : 'text-slate-800'}`}>
+                            {typeof reading.torque === 'number' ? `${reading.torque.toFixed(1)} Nm` : '—'}
                           </span>
                         </div>
                         <div className="flex justify-between pt-1">
                           <span className="text-slate-500">Tool Wear</span>
-                          <span className={`font-mono font-semibold ${reading.tool_wear > 200 ? 'text-rose-700' : 'text-slate-800'}`}>
-                            {Math.round(reading.tool_wear)} min
+                          <span className={`font-mono font-semibold ${typeof reading.tool_wear === 'number' && reading.tool_wear > 200 ? 'text-rose-700' : 'text-slate-800'}`}>
+                            {typeof reading.tool_wear === 'number' ? `${Math.round(reading.tool_wear)} min` : '—'}
                           </span>
                         </div>
                         <div className="flex justify-between pt-1">
                           <span className="text-slate-500">Process Temp</span>
                           <span className="font-mono font-semibold text-slate-800">
-                            {(reading.process_temperature - 273.15).toFixed(1)} °C
+                            {typeof reading.process_temperature === 'number' ? `${(reading.process_temperature - 273.15).toFixed(1)} °C` : '—'}
                           </span>
                         </div>
                       </div>
@@ -192,26 +196,26 @@ export default function Machines({
                       <div className="grid grid-cols-2 gap-2 text-xs">
                         <div className="flex justify-between border-b border-slate-200 pb-1">
                           <span className="text-slate-500">Temperature</span>
-                          <span className={`font-mono font-semibold ${reading.temperature > 75 ? 'text-rose-700' : 'text-slate-800'}`}>
-                            {reading.temperature.toFixed(1)} °C
+                          <span className={`font-mono font-semibold ${typeof reading.temperature === 'number' && reading.temperature > 75 ? 'text-rose-700' : 'text-slate-800'}`}>
+                            {typeof reading.temperature === 'number' ? `${reading.temperature.toFixed(1)} °C` : '—'}
                           </span>
                         </div>
                         <div className="flex justify-between border-b border-slate-200 pb-1">
                           <span className="text-slate-500">Vibration</span>
-                          <span className={`font-mono font-semibold ${reading.vibration > 4.5 ? 'text-rose-700' : 'text-slate-800'}`}>
-                            {reading.vibration.toFixed(2)} mm/s
+                          <span className={`font-mono font-semibold ${typeof reading.vibration === 'number' && reading.vibration > 4.5 ? 'text-rose-700' : 'text-slate-800'}`}>
+                            {typeof reading.vibration === 'number' ? `${reading.vibration.toFixed(2)} mm/s` : '—'}
                           </span>
                         </div>
                         <div className="flex justify-between pt-1">
-                          <span className="text-slate-500">Pressure</span>
-                          <span className={`font-mono font-semibold ${reading.pressure < 2.5 || reading.pressure > 7.0 ? 'text-amber-700' : 'text-slate-800'}`}>
-                            {reading.pressure.toFixed(2)} bar
+                          <span className="text-slate-500">Load</span>
+                          <span className={`font-mono font-semibold ${typeof reading.operating_load === 'number' && reading.operating_load > 85 ? 'text-amber-700' : 'text-slate-800'}`}>
+                            {typeof reading.operating_load === 'number' ? `${reading.operating_load.toFixed(1)}%` : '—'}
                           </span>
                         </div>
                         <div className="flex justify-between pt-1">
                           <span className="text-slate-500">Power</span>
                           <span className="font-mono font-semibold text-slate-800">
-                            {reading.power_consumption.toFixed(1)} kW
+                            {typeof reading.power_consumption === 'number' ? `${reading.power_consumption.toFixed(1)} kW` : '—'}
                           </span>
                         </div>
                       </div>

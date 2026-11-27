@@ -43,10 +43,11 @@ class TelemetryCreate(BaseModel):
     torque: Optional[float] = Field(None, description="Torque in Nm")
     tool_wear: Optional[float] = Field(None, description="Cumulative tool wear in minutes")
     
-    # Plant Condition Monitoring Telemetry
-    temperature: Optional[float] = Field(None, description="Core/bearing temperature in °C")
+    # Operational cycle & plant telemetry
+    cycle: Optional[int] = Field(None, ge=1, description="Operational run cycle counter")
+    temperature: Optional[float] = Field(None, description="Core/spindle temperature in °C")
     vibration: Optional[float] = Field(None, description="Vibration velocity in mm/s")
-    pressure: Optional[float] = Field(None, description="Hydraulic/pneumatic line pressure in bar")
+    pressure: Optional[float] = Field(None, description="Optional auxiliary line pressure in bar")
     power_consumption: Optional[float] = Field(None, description="Power drawn in kW")
     operating_load: Optional[float] = Field(None, description="Operating Load in %")
     
@@ -92,7 +93,7 @@ class PredictionResponse(BaseModel):
     
     # Remaining Useful Life
     estimated_remaining_cuts: Optional[float] = None
-    rul_unit: str = "machining cuts"
+    rul_unit: str = "cycles"
     rul_available: bool = False
     
     # Health Assessment & Consistency
@@ -161,9 +162,11 @@ class DashboardSummaryResponse(BaseModel):
     high_risk_machines: int
     critical_risk_machines: int
     active_alerts_count: int
+    active_incidents_count: int = 0
     risk_distribution: Dict[str, int] # {"Low": x, "Medium": y, "High": z, "Critical": w}
     recent_alerts: List[AlertResponse]
     recent_telemetry: List[TelemetryResponse]
+    recent_incidents: List[Any] = []
 
 # --- Dedicated ML Endpoint Schemas ---
 class FailurePredictionRequest(BaseModel):
@@ -299,7 +302,7 @@ class IncidentStatusUpdate(BaseModel):
 class MaintenanceCreate(BaseModel):
     machine_id: str = Field(..., example="CNC-001")
     incident_id: Optional[str] = Field(None, example="INC-20261104-001")
-    action: str = Field(..., example="Replaced worn cutter insert and recalibrated coolant pressure")
+    action: str = Field(..., example="Replaced worn tungsten carbide cutter insert")
     technician: Optional[str] = Field("System Operator", example="Tech Lead Alex")
     notes: Optional[str] = Field("", example="Spindle inspected; tool wear counter reset")
 

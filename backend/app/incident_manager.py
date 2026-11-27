@@ -33,8 +33,9 @@ class IncidentManager:
     @staticmethod
     def generate_incident_id(machine_id: str, condition_type: str, timestamp: datetime) -> str:
         ts_str = timestamp.strftime("%Y%m%d%H%M%S")
+        ms_str = f"{timestamp.microsecond // 10000:02d}"
         clean_cond = condition_type.replace(" ", "_").upper()[:8]
-        return f"INC-{machine_id}-{clean_cond}-{ts_str[-6:]}"
+        return f"INC-{machine_id}-{clean_cond}-{ts_str[-6:]}{ms_str}"
 
     @staticmethod
     def sync_incidents_and_verification(

@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function StatusBadge({ status = 'ONLINE', isOnline = true, health = null }) {
+export default function StatusBadge({ isOnline = true, health = null }) {
   // If health is provided (e.g. Critical, Warning), show health status color
   let label = isOnline ? 'Running' : 'Offline';
   let dotColor = isOnline ? 'bg-emerald-500' : 'bg-slate-400';

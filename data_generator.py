@@ -48,57 +48,34 @@ class IndustrialMachineSimulator:
         self.fault_mode: Optional[str] = None
         self.fault_severity: float = 0.0
 
-        # Physical baselines configured by machine equipment type
-        self.base_air_temp = 298.15 + random.uniform(-1.0, 2.5) # ~25 - 28.5 °C
+        # Physical baselines configured by compatible CNC / rotary cutting spindle type
+        self.base_air_temp = 298.15 + random.uniform(-1.0, 2.5)  # ~25 - 28.5 °C
         m_lower = machine_type.lower()
-        if "press" in m_lower:
-            # Hydraulic Press: High pressing torque, slower cycle rpm, elevated hydraulic pressure
-            self.base_speed = 1220.0 + random.uniform(-30.0, 30.0)
-            self.base_torque = 52.0 + random.uniform(-3.0, 3.0)
-            self.base_pressure = 6.8 + random.uniform(-0.3, 0.3)
-            self.base_vibe = 1.8 + random.uniform(-0.2, 0.3)
-        elif "pump" in m_lower:
-            # Centrifugal Pump: Higher impeller rpm, lower fluid torque, moderate hydraulic head
-            self.base_speed = 1780.0 + random.uniform(-40.0, 40.0)
-            self.base_torque = 29.5 + random.uniform(-2.5, 2.5)
-            self.base_pressure = 3.8 + random.uniform(-0.2, 0.2)
-            self.base_vibe = 1.35 + random.uniform(-0.2, 0.2)
-        elif "compressor" in m_lower:
-            # Air Compressor: Steady synchronous speed, high delivery line pressure
-            self.base_speed = 1500.0 + random.uniform(-20.0, 20.0)
-            self.base_torque = 38.0 + random.uniform(-2.0, 2.0)
-            self.base_pressure = 7.8 + random.uniform(-0.3, 0.3)
-            self.base_vibe = 1.65 + random.uniform(-0.2, 0.2)
-        elif "robot" in m_lower or "arm" in m_lower:
-            # Robotic Arm: Articulated joint servo speeds, dynamic payload torque
-            self.base_speed = 1420.0 + random.uniform(-30.0, 30.0)
-            self.base_torque = 34.0 + random.uniform(-3.0, 3.0)
-            self.base_pressure = 4.2 + random.uniform(-0.2, 0.2)
-            self.base_vibe = 1.25 + random.uniform(-0.2, 0.2)
-        elif "lathe" in m_lower or "turning" in m_lower:
+        if "lathe" in m_lower or "turning" in m_lower:
             # CNC Lathe / Turning Center: Constant surface speed, high cutting torque
-            self.base_speed = 1380.0 + random.uniform(-40.0, 40.0)
-            self.base_torque = 46.0 + random.uniform(-3.5, 3.5)
-            self.base_pressure = 4.0 + random.uniform(-0.2, 0.2)
-            self.base_vibe = 1.45 + random.uniform(-0.2, 0.3)
-        elif "fan" in m_lower or "blower" in m_lower:
-            # Industrial Blower / Exhaust: Continuous high-speed airflow, low torque, very low vibration
-            self.base_speed = 1820.0 + random.uniform(-30.0, 30.0)
-            self.base_torque = 24.0 + random.uniform(-2.0, 2.0)
-            self.base_pressure = 2.2 + random.uniform(-0.1, 0.1)
-            self.base_vibe = 1.1 + random.uniform(-0.1, 0.2)
-        elif "conveyor" in m_lower:
-            # Assembly Conveyor Drive: Low rpm, stable torque drive
-            self.base_speed = 960.0 + random.uniform(-20.0, 20.0)
+            self.base_speed = 1390.0 + random.uniform(-35.0, 35.0)
+            self.base_torque = 45.0 + random.uniform(-3.0, 3.0)
+            self.base_vibe = 1.45 + random.uniform(-0.2, 0.25)
+        elif "drill" in m_lower or "tap" in m_lower:
+            # CNC Drilling / Tapping Machine: Higher drill spindle rpm, moderate feed torque
+            self.base_speed = 1660.0 + random.uniform(-35.0, 35.0)
             self.base_torque = 33.0 + random.uniform(-2.5, 2.5)
-            self.base_pressure = 3.0 + random.uniform(-0.1, 0.1)
-            self.base_vibe = 0.95 + random.uniform(-0.1, 0.2)
+            self.base_vibe = 1.35 + random.uniform(-0.2, 0.2)
+        elif "grind" in m_lower:
+            # Surface Grinder: Steady grinding wheel speed, smooth finish-pass torque
+            self.base_speed = 1780.0 + random.uniform(-30.0, 30.0)
+            self.base_torque = 30.0 + random.uniform(-2.0, 2.0)
+            self.base_vibe = 1.25 + random.uniform(-0.15, 0.2)
+        elif "router" in m_lower:
+            # CNC Router Spindle: Higher routing spindle rpm, lighter radial cutting torque
+            self.base_speed = 1860.0 + random.uniform(-35.0, 35.0)
+            self.base_torque = 28.5 + random.uniform(-2.0, 2.0)
+            self.base_vibe = 1.20 + random.uniform(-0.15, 0.2)
         else:
             # CNC Milling Center (Standard AI4I 2020 spindle envelope)
-            self.base_speed = 1520.0 + random.uniform(-50.0, 50.0)  # ~1470 - 1570 rpm
-            self.base_torque = 39.0 + random.uniform(-4.0, 4.0)     # ~35 - 43 Nm
-            self.base_vibe = 1.6 + random.uniform(-0.3, 0.4)        # ~1.3 - 2.0 mm/s
-            self.base_pressure = 4.5 + random.uniform(-0.2, 0.2)    # ~4.3 - 4.7 bar
+            self.base_speed = 1520.0 + random.uniform(-45.0, 45.0)  # ~1475 - 1565 rpm
+            self.base_torque = 39.0 + random.uniform(-3.5, 3.5)     # ~35.5 - 42.5 Nm
+            self.base_vibe = 1.55 + random.uniform(-0.25, 0.35)     # ~1.3 - 1.9 mm/s
 
     def inject_fault(self, mode: str, severity: float = 0.9):
         self.fault_mode = mode.lower()
@@ -126,7 +103,6 @@ class IndustrialMachineSimulator:
         speed = self.base_speed + random.gauss(0, 18.0)
         torque = self.base_torque + random.gauss(0, 1.5)
         vibe = self.base_vibe + random.gauss(0, 0.1)
-        pressure = self.base_pressure + random.gauss(0, 0.08)
 
         # Apply Physical Fault Modes
         if self.fault_mode in ["hdf", "thermal"]:
@@ -168,14 +144,6 @@ class IndustrialMachineSimulator:
             torque += 12.0 * self.fault_severity
             proc_k += 8.0 * self.fault_severity
 
-        elif self.fault_mode == "pressure":
-            # Hydraulic seal leak or blockage
-            if random.random() > 0.5:
-                pressure = max(0.8, 1.8 - 0.8 * self.fault_severity) # Cavitation leak
-            else:
-                pressure = 7.8 + 2.5 * self.fault_severity # Relief blockage
-            vibe += 1.5 * self.fault_severity
-
         # Derive engineering units
         power_kW = (torque * (speed * 2.0 * math.pi / 60.0)) / 1000.0
         temp_degC = proc_k - 273.15
@@ -194,10 +162,9 @@ class IndustrialMachineSimulator:
             # RUL Dataset Synonyms
             "tool_wear_min": round(self.tool_wear_min, 1),
             "control_type": self.type_variant,
-            # Condition Telemetry
+            # Condition Telemetry (ML + ISO 10816 Verified Channels)
             "temperature": round(temp_degC, 1),
             "vibration": round(max(0.1, vibe), 2),
-            "pressure": round(max(0.2, pressure), 2),
             "power_consumption": round(max(1.0, power_kW), 2),
             "operating_load": round(operating_load, 1)
         }
@@ -219,9 +186,9 @@ def main():
         description="External Industrial Sensor Telemetry Generator for AI Predictive Maintenance Platform."
     )
     parser.add_argument("--api", type=str, default=DEFAULT_API_URL, help=f"Backend API URL (default: {DEFAULT_API_URL})")
-    parser.add_argument("--machines", type=str, default="", help="Comma-separated machine IDs to simulate (e.g. CNC-101,PUMP-201). If omitted, queries backend.")
+    parser.add_argument("--machines", type=str, default="", help="Comma-separated machine IDs to simulate (e.g. CNC-101,LATHE-201). If omitted, queries backend.")
     parser.add_argument("--interval", type=float, default=DEFAULT_INTERVAL, help="Transmission interval in seconds (default: 5.0)")
-    parser.add_argument("--fault", choices=["none", "hdf", "pwf", "osf", "twf", "bearing", "pressure", "random"], default="none", help="Fault mode to inject")
+    parser.add_argument("--fault", choices=["none", "hdf", "pwf", "osf", "twf", "bearing", "random"], default="none", help="Fault mode to inject")
     parser.add_argument("--target", type=str, default="", help="Specific machine ID to inject fault into (default: first machine or all)")
     parser.add_argument("--deteriorate", action="store_true", help="Enable accelerated wear progression")
     parser.add_argument("--recover-after", type=int, default=0, help="Automatically clear fault after N cycles to simulate maintenance repair and verify recovery")
@@ -272,13 +239,14 @@ def main():
                 print(f" - [{mid}] {mname} ({mtype}) [Variant: {tvar}]")
                 simulators.append(IndustrialMachineSimulator(mid, mtype, tvar))
         else:
-            print("[INFO] Backend unreachable or no machines yet. Initializing default industrial demo units:")
+            print("[INFO] Backend unreachable or no machines yet. Initializing default compatible machining units:")
             defaults = [
                 ("CNC-001", "CNC Mill", "M"),
                 ("CNC-101", "CNC Mill", "M"),
-                ("PUMP-201", "Centrifugal Pump", "L"),
-                ("PRESS-301", "Hydraulic Press", "H"),
-                ("COMP-401", "Air Compressor", "M")
+                ("LATHE-201", "CNC Lathe", "M"),
+                ("DRILL-301", "CNC Drilling Machine", "L"),
+                ("GRIND-401", "Surface Grinder", "H"),
+                ("ROUTER-501", "CNC Router", "L")
             ]
             for mid, mtype, tvar in defaults:
                 print(f" - [{mid}] {mtype} (Variant {tvar})")
@@ -287,7 +255,7 @@ def main():
     # Apply fault injection
     if args.fault != "none":
         target_mid = args.target.strip().upper()
-        modes = ["hdf", "pwf", "osf", "twf", "bearing", "pressure"]
+        modes = ["hdf", "pwf", "osf", "twf", "bearing"]
         
         for sim in simulators:
             if not target_mid or sim.machine_id == target_mid:

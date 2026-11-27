@@ -116,7 +116,7 @@ METADATA_PATH = FAILURE_METADATA_PATH
 OFFLINE_THRESHOLD_SECONDS = int(os.getenv("OFFLINE_THRESHOLD_SECONDS", "45"))
 
 # Alert threshold: Failure probability percentage (0-100) above which an alert is automatically raised
-ALERT_RISK_THRESHOLD = float(os.getenv("ALERT_RISK_THRESHOLD", "60.0"))
+ALERT_RISK_THRESHOLD = float(os.getenv("ALERT_RISK_THRESHOLD", "50.0"))
 
 # Anomaly detection decision threshold (negative scores indicate outliers in Isolation Forest)
 ANOMALY_ALERT_SCORE_THRESHOLD = float(os.getenv("ANOMALY_ALERT_SCORE_THRESHOLD", "0.0"))

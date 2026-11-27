@@ -1,326 +1,225 @@
-# AI-Driven Predictive Maintenance and Equipment Failure Forecasting Platform for Smart Manufacturing
+# MachineGuard — AI-Driven Predictive Maintenance & RUL Platform
 
-> **Industrial Engineering & Smart Manufacturing Platform**  
-> An industrial IoT condition monitoring and failure prediction system combining an independent Python sensor telemetry generator, high-throughput FastAPI ingestion pipeline, Scikit-Learn Random Forest probabilistic inference, SQLite persistence, and a modern React + Vite industrial monitoring dashboard.
+> **Smart Manufacturing Industrial Condition Monitoring System**  
+> Real-time spindle telemetry ingestion, multi-model Scikit-Learn inference (Failure Classification, Isolation Forest Anomaly Detection, and Remaining Useful Life Regression), automated 3-cycle maintenance verification, Supabase PostgreSQL cloud persistence, and a React 19 + Vite SCADA dashboard deployed on Vercel.
 
 ---
 
-## 1. Final Decoupled Architecture & Separation of Concerns
+## 1. System Architecture
 
-The platform strictly enforces a modern, decoupled edge-to-cloud architecture:
+MachineGuard separates **edge ML compute** (local workstation) from **cloud persistence** (Supabase) and **24/7 visualization** (Vercel):
 
 ```
-[ Local Workstation / Laptop ]
-┌─────────────────────────────────┐
-│ data_generator.py               │
-│ (Discovers registered assets,   │
-│  streams telemetry @ 1.0s)      │
-└───────────────┬─────────────────┘
-                │ HTTP POST /api/telemetry (http://localhost:8000)
-                ▼
-┌─────────────────────────────────┐
-│ Local FastAPI Backend           │
-│ • Validates telemetry payload   │
-│ • Runs 3 ML Models locally:     │
-│   - Failure Classifier (AI4I RF)│
-│   - Anomaly Detector (AI4I IF)  │
-│   - RUL Regressor (RUL RF)      │
-│ • Incident & Alert Engine       │
-│ • Maintenance Recovery Engine   │
-└───────────────┬─────────────────┘
-                │ Direct PostgreSQL Pooler Connection
-                │ (or local SQLite offline buffer during outages)
-                ▼
-[ Cloud: Supabase Database ]
-┌────────────────────────────────────────────────────────┐
-│ PostgreSQL 17 + Realtime Engine                        │
-│ • Tables: machines, sensor_readings, predictions,       │
-│   alerts, incidents, maintenance_logs, verifications   │
-│ • Row Level Security (RLS) Active                      │
-│ • Realtime Publications Active on all 7 tables         │
-└───────────────┬────────────────────────────────────────┘
-                │ Direct Supabase Client + Realtime Subscriptions
-                │ (Using safe publishable anon key)
-                ▼
-[ Cloud: Vercel Production Hosting ]
-┌────────────────────────────────────────────────────────┐
-│ React 19 + Vite Industrial SCADA Dashboard             │
-│ • 1. Dashboard: Fleet health, stale badges, alerts     │
-│ • 2. Machines: Machinery fleet, variant & filter cards │
-│ • 3. Alerts & Incidents: Critical incident management  │
-│ • 4. Maintenance History: Audit ledger & verification  │
-│ • 5. System Status: Latency, DB & ML model diagnostics │
-│ • Functions 24/7 even when local laptop is turned off  │
-└────────────────────────────────────────────────────────┘
+[ Local Workstation / Edge Node ]
+  data_generator.py (5.0s polling cycle, auto-discovers fleet)
+        │
+        │ HTTP POST /api/telemetry
+        ▼
+  FastAPI Backend (run.py, Port 8000)
+   ├── Module 1: Failure Classifier    (RandomForestClassifier — UCI AI4I 2020)
+   ├── Module 2: Anomaly Detector      (IsolationForest — Nominal AI4I Baseline)
+   ├── Module 3: RUL Regressor         (RandomForestRegressor — 100-Unit RUL Dataset)
+   ├── AlertManager                    (PWF, OSF, HDF, TWF, ISO 10816 Vibration)
+   └── IncidentManager                 (Lifecycle Triage & 3-Cycle Recovery Verification)
+        │
+        │ PostgreSQL Pooler / Local SQLite Offline Queue
+        ▼
+[ Cloud Database: Supabase PostgreSQL 17 ]
+  7 Tables + Row Level Security (RLS) + Realtime Publications
+   ├── machines, sensor_readings, predictions
+   ├── alerts, incidents, maintenance_logs, incident_verifications
+        │
+        │ Publishable Anon Client + Realtime Subscriptions
+        ▼
+[ Cloud Web UI: Vercel (React 19 + Vite + Tailwind v4 + Recharts 3) ]
+  5 Operator Views: Dashboard • Machines • Alerts & Incidents • Maintenance History • System Status
 ```
 
-### Critical Architectural Guarantees:
-1. **Model Training & Evaluation**: All dataset acquisition, feature engineering, model training, evaluation, and comparisons take place **outside the website** via terminal scripts in `ml/`. The website has **no fake training buttons, synthetic dataset generator, or retraining controls**.
-2. **Sensor Data Origin**: The website **never produces or fabricates its own sensor readings**. All incoming telemetry arrives via HTTP POST requests from the independent standalone `data_generator.py` program.
-3. **Local Inference Only**: The FastAPI backend loads serialized model and preprocessing pipeline artifacts from `ml/models/` for real-time local inference. No ML models or FastAPI servers are hosted on Render or Vercel.
-4. **Cloud Persistence & Realtime**: Telemetry and prediction outputs are stored in Supabase PostgreSQL and broadcast instantly to the Vercel dashboard via Supabase Realtime.
-5. **24/7 Resilience & Stale Detection**: When the local computer is closed or offline, the Vercel dashboard continues serving persisted records and displays a graceful **"System Offline / Telemetry Paused"** indicator when latest readings exceed 45 seconds.
+### Architectural Principles
+- **Zero Fabricated Web Telemetry:** All live readings originate exclusively from `data_generator.py` (or compatible edge HTTP clients) posting to `/api/telemetry`.
+- **24/7 Cloud Resilience:** When the local backend stops, the Vercel dashboard continues serving persisted telemetry, predictions, and audit trails from Supabase, displaying a **Cloud Standby / >45s Stale** status without inventing synthetic values.
+- **No Unwired Browser Training:** Models are pre-trained and validated offline; serialized `.joblib` pipelines and evaluation artifacts live under `ml/`.
 
 ---
 
-## 2. Directory Structure
+## 2. Compatible Machinery & Verified Sensor Channels
 
-```
-predictive-maintenance/
-├── backend/
-│   ├── app/
-│   │   ├── __init__.py
-│   │   ├── main.py              # FastAPI app, startup lifecycle, migrations & seed data
-│   │   ├── config.py            # Paths, thresholds & environment settings
-│   │   ├── database.py          # SQLAlchemy SQLite engine & sessionmaker
-│   │   ├── models.py            # ORM models (Machine, SensorReading, Prediction, Alert)
-│   │   ├── schemas.py           # Pydantic v2 validation schemas
-│   │   ├── crud.py              # Database queries, migrations & transaction logic
-│   │   ├── ml_service.py        # ML loader, exact preprocessing & diagnostics
-│   │   └── routers/
-│   │       ├── machines.py      # CRUD endpoints for machines
-│   │       ├── telemetry.py     # Ingestion & sensor history endpoints
-│   │       ├── predictions.py   # Historical ML predictions endpoint
-│   │       ├── alerts.py        # Active alerts & triage endpoints
-│   │       └── dashboard.py     # Aggregate statistics & KPI endpoint
-│   ├── test_api.py              # Synchronous automated test suite (10/10 passed)
-│   └── maintenance.db           # SQLite database
-├── frontend/
-│   ├── package.json
-│   ├── vite.config.js           # Vite config with API proxy to localhost:8000
-│   ├── index.html
-│   └── src/
-│       ├── main.jsx
-│       ├── App.jsx              # Main application shell & live polling
-│       ├── index.css            # Light industrial SCADA theme
-│       ├── api.js               # Centralized REST API client
-│       ├── components/
-│       │   ├── Navbar.jsx       # Connectivity status & model badge
-│       │   ├── Sidebar.jsx      # Navigation sidebar with alert counters
-│       │   ├── MetricCard.jsx   # Industrial telemetry stat cards
-│       │   ├── RiskBadge.jsx    # Color-coded risk level badges
-│       │   ├── StatusBadge.jsx  # Real-time online/offline indicators
-│       │   └── MachineFormModal.jsx # Register and edit machine modal
-│       └── pages/
-│           ├── Dashboard.jsx    # Fleet metrics, risk pie chart & alerts
-│           ├── Machines.jsx     # Fleet management & search/filter grid
-│           ├── MachineDetail.jsx# Dedicated machine monitoring & sensor trends
-│           ├── Alerts.jsx       # Alert triage, sensor snapshots & resolution
-│           └── GeneratorGuide.jsx # Instructions & commands for data_generator.py
-├── ml/
-│   ├── data/
-│   │   └── ai4i2020.csv         # Benchmark dataset: UCI AI4I 2020 (10,000 samples)
-│   ├── models/
-│   │   ├── failure_model.joblib # Trained Random Forest classifier
-│   │   ├── scaler.joblib        # Fitted StandardScaler preprocessing artifact
-│   │   └── xgb_model.joblib     # Comparison XGBoost classifier
-│   ├── reports/
-│   │   └── evaluation_report.md # Comprehensive metrics & edge-case validation report
-│   ├── model_metadata.json      # Serialized evaluation metrics & feature metadata
-│   ├── train_model.py           # Standalone training script with 80/20 stratified split
-│   └── evaluate_model.py        # Standalone evaluation & physical scenario verification
-├── data_generator.py            # Standalone telemetry simulator with fault injection
-├── requirements.txt             # Python dependencies
-└── README.md                    # Project documentation
-```
+Both underlying ML datasets model **3.5 kW – 9.0 kW rotary cutting spindles** operating in the `1,168 – 2,886 rpm` and `3.8 – 76.6 Nm` envelope with cumulative cutting tool wear (`0 – 253+ min`). To maintain physical and statistical validity, MachineGuard restricts fleet enrollment to compatible machining equipment:
 
----
+### Supported Machine Types
+| Machine Type | Nominal Speed Window | Nominal Torque Window | Typical Role |
+|---|---|---|---|
+| **CNC Mill** | `~1,475 – 1,565 rpm` | `~35.5 – 42.5 Nm` | Vertical / 5-axis milling spindles |
+| **CNC Lathe** | `~1,355 – 1,425 rpm` | `~42.0 – 48.0 Nm` | Constant-surface turning spindles |
+| **CNC Drilling Machine** | `~1,625 – 1,695 rpm` | `~30.5 – 35.5 Nm` | High-speed drilling & tapping spindles |
+| **Surface Grinder** | `~1,750 – 1,810 rpm` | `~28.0 – 32.0 Nm` | Precision finishing wheel spindles |
+| **CNC Router** | `~1,825 – 1,895 rpm` | `~26.5 – 30.5 Nm` | Composite / contour routing spindles |
 
-## 3. Sensor Schema & Compatibility Resolution
-
-The project legitimately bridges the **UCI AI4I 2020 Predictive Maintenance Dataset** with industrial condition monitoring without fabricating or substituting incompatible features:
-
-| Feature Name | AI4I / ML Feature | Generator Field | Physical Unit | Description |
-|---|---|---|---|---|
-| `type_variant` | Yes (`Type_H`, `Type_L`, `Type_M`) | `type_variant` | Categorical | Machine product quality variant (L/M/H) |
-| `air_temperature` | Yes (`Air temperature [K]`) | `air_temperature` | Kelvin (K) | Ambient inlet air temperature |
-| `process_temperature` | Yes (`Process temperature [K]`) | `process_temperature` | Kelvin (K) | Thermal generation at tool/workpiece |
-| `rotational_speed` | Yes (`Rotational speed [rpm]`) | `rotational_speed` | rpm | Spindle rotational speed |
-| `torque` | Yes (`Torque [Nm]`) | `torque` | Newton-meters (Nm) | Spindle torque |
-| `tool_wear` | Yes (`Tool wear [min]`) | `tool_wear` | Minutes (min) | Cumulative tool contact duration |
-| `temperature` | Secondary (display) | `temperature` | Celsius (°C) | Converted ambient temperature |
-| `vibration` | Plant condition | `vibration` | mm/s | Bearing vibration velocity |
-| `pressure` | Plant condition | `pressure` | bar | Hydraulic lubrication line pressure |
-| `power_consumption` | Derived / condition | `power_consumption` | kW | Motor electrical power draw |
-| `operating_load` | Plant condition | `operating_load` | % | Relative duty cycle |
-
-### Physics-Based Feature Engineering (applied consistently in training and inference):
-1. `temp_difference` = `process_temperature` - `air_temperature` (critical for Heat Dissipation Failure detection)
-2. `power_W` = `torque` × (`rotational_speed` × 2π / 60) (critical for Power Failure detection)
-3. `overstrain` = `tool_wear` × `torque` (critical for Overstrain Failure detection)
-
-If incoming telemetry does not contain the required AI4I physical features, the ML service returns `prediction_available: False` rather than silently fabricating a prediction.
-
----
-
-## 4. Multi-Model AI & Machine Learning Architecture
-
-MachinaGuard integrates three specialized, non-interfering machine learning models:
-
-### Module 1: Machine Failure Prediction
-- **Dataset:** UCI AI4I 2020 Predictive Maintenance Dataset (10,000 industrial records).
-- **Algorithm:** Random Forest Classifier (`ml/models/predictive_maintenance_rf.joblib`).
-- **Input Features (6):** `Type`, `Air temperature [K]`, `Process temperature [K]`, `Rotational speed [rpm]`, `Torque [Nm]`, `Tool wear [min]`.
-- **Output:** Failure Probability (0–100%) and Risk Category (`Low`, `Medium`, `High`, `Critical`).
-- **Endpoint:** `POST /api/ml/failure/predict`
-
-### Module 2: Operational Anomaly Detection
-- **Dataset:** UCI AI4I 2020 Dataset (Trained exclusively on nominal operating records, `Machine failure == 0`).
-- **Algorithm:** Isolation Forest (`ml/models/isolation_forest_ai4i.joblib`, 100 estimators).
-- **Input Features (6):** Same physical parameters as Module 1.
-- **Output:** Label (`Normal` / `Anomaly`) and continuous Anomaly Score.
-- **Crucial Rigor:** Anomaly score indicates statistical outlier behavior. *It is not a machine-failure probability.*
-- **Endpoint:** `POST /api/ml/anomaly/detect`
-
-### Module 3: Remaining Useful Life (RUL) Prediction
-- **Dataset Target:** PHM 2010 CNC Milling Tool Wear dataset (Cutters c1, c4, c6).
-- **Algorithm:** Random Forest Regressor (`ml/train_rul.py`).
-- **Validation Protocol:** Leave-One-Cutter-Out (train on c1 & c4, evaluate on c6) to strictly eliminate data leakage.
-- **Input Features (7 high-frequency signals):**
-  - Force RMS: `force_x_rms`, `force_y_rms`, `force_z_rms` [N]
-  - Vibration RMS: `vibration_x_rms`, `vibration_y_rms`, `vibration_z_rms` [g]
-  - Acoustic Emission RMS: `ae_rms` [V]
-- **Output:** Estimated Remaining Machining Cuts (integer cuts, flank wear threshold $VB \ge 0.11$ mm).
-- **Honest ML Guarantee:** Synthetic training data is never fabricated. When PHM high-frequency sensor measurements are not available for a machine, the system marks RUL as unavailable rather than outputting invented numbers.
-- **Dataset Placement:** Place `phm2010_cut_features.csv` in `ml/data/` and execute `python ml/train_rul.py`.
-- **Endpoint:** `POST /api/ml/rul/predict` (returns HTTP 503 with placement instructions if model not yet trained).
-
----
-
-## 5. Machine Learning & Backend API Reference
-
-| Endpoint | Method | Description |
+### Telemetry Channels & Role in Inference
+| Channel | Unit | Role in ML & Rule Engine |
 |---|---|---|
-| `/api/health` | `GET` | Health check, DB connectivity, and models readiness |
-| `/api/ml/models/status` | `GET` | Loaded models, feature counts, and pipeline versions |
-| `/api/ml/failure/predict` | `POST` | Supervised failure probability prediction (AI4I) |
-| `/api/ml/anomaly/detect` | `POST` | Unsupervised isolation forest anomaly detection (AI4I) |
-| `/api/ml/rul/predict` | `POST` | Remaining machining cuts prediction (PHM 2010) |
-| `/api/machines` | `GET`, `POST` | List and register industrial assets |
-| `/api/machines/{id}/latest` | `GET` | Latest telemetry packet and prediction status |
-| `/api/machines/{id}/history`| `GET` | Combined sensor history and inference log |
-| `/api/telemetry` | `POST` | Ingest external sensor telemetry from `data_generator.py` |
-| `/api/notifications` | `GET` | Real alerts feed with triage actions |
-| `/api/notifications/{id}/acknowledge` | `POST` | Mark alert as acknowledged |
-| `/api/notifications/{id}/resolve` | `POST` | Mark alert as resolved |
+| `tool_wear` (`tool_wear_min`) | `min` | **Primary predictor** (`84.7%` weight in RUL Regressor, `20.4%` in Failure Classifier); `TWF` rule at `>= 240 min` |
+| `torque` | `Nm` | **Primary predictor** (`31.5%` in Failure Classifier, `1.4%` in RUL); feeds `OSF` and `PWF` physics |
+| `rotational_speed` | `rpm` | **Primary predictor** (`30.2%` in Failure Classifier, `3.4%` in RUL); feeds `HDF` and `PWF` physics |
+| `air_temperature` | `K` / `°C` | Ambient intake temp (`9.4%` in Failure Classifier, `0.6%` in RUL); thermal delta baseline |
+| `process_temperature` | `K` / `°C` | Working-zone temp (`6.9%` in Failure Classifier, `3.2%` in RUL); `HDF` check when delta `< 8.6 K` below `1,380 rpm` |
+| `type_variant` (`L`, `M`, `H`) | Category | Quality/duty tier (`1.7%` in Failure Classifier) and `OSF` overstrain limit (`11,000 / 12,000 / 13,000 min·Nm`) |
+| `vibration` | `mm/s` | Contributes `1.8%` to **RUL Regressor** and triggers deterministic **ISO 10816 rule** at `>= 5.0 mm/s` |
+| `cycle` | `int` | Operational run cycle counter fed directly into the **RUL Regressor** (`4.8%` importance) |
+| `power_consumption` / `operating_load` | `kW` / `%` | Derived from `torque × speed`; validated against the `3,500 – 9,000 W` `PWF` envelope |
 
 ---
 
-## 6. Step-by-Step Windows PowerShell Commands
+## 3. ML Models & Verified Evaluation Metrics
 
-### Terminal 1: Model Training & Evaluation (Run Manually)
+All metrics below are loaded from [ml/evaluation/reports/](ml/evaluation/reports/):
 
+| Module | Algorithm & Dataset | Validation Split | Key Metrics |
+|---|---|---|---|
+| **1. Failure Classifier** | `RandomForestClassifier` (100 trees, `max_depth=12`, `class_weight='balanced'`) on **UCI AI4I 2020** (10,000 samples) | Stratified 80/20 (`8,000` train / `2,000` test; `68` failure cases) | Accuracy: **`96.9%`** · ROC-AUC: **`0.9704`** · PR-AUC: **`0.7075`** · Recall: **`76.5%`** (`52/68`) · Precision: **`53.1%`** (`TP=52, FP=46, FN=16, TN=1886`) |
+| **2. Anomaly Detector** | `IsolationForest` (300 trees, `contamination=0.02`) on nominal **AI4I 2020** records | Unsupervised baseline (`9,661` nominal train; `10,000` eval) | Decision boundary **`0.0`** · Nominal outlier rate: **`2.01%`** · Known failure outlier overlap: **`11.21%`** *(outlier score, not failure probability)* |
+| **3. RUL Regressor** | `RandomForestRegressor` (100 trees, `max_depth=15`) on **MachineGuard 100-Unit RUL Dataset** (`23,118` records) | Unit-disjoint split (`80` units / `18,801` train; `20` unseen units / `4,317` test) | **R² = `0.9061`** · **MAE = `16.14 cycles`** · **Median AE = `12.83 cycles`** · **RMSE = `21.17 cycles`** |
+
+Risk probability thresholds ([ml/metadata/failure_metadata.json](ml/metadata/failure_metadata.json)):
+- **Low:** `< 20%` (`0.00 – 0.19`)
+- **Medium:** `20% – < 50%` (`0.20 – 0.49`)
+- **High:** `50% – < 80%` (`0.50 – 0.79`)
+- **Critical:** `>= 80%` (`0.80 – 1.00`)
+
+---
+
+## 4. Automated Incident & 3-Cycle Recovery Verification
+
+1. **Incident Creation:** Critical physical rule violations (`OSF`, `TWF`, `PWF`, `HDF`, ISO vibration) or ML failure risk `>= 50%` create an audited incident in `incidents` (deduplicated with 300s cooldown).
+2. **Operator Intervention:** Operators transition incidents through `Open` → `Acknowledged` → `Under Maintenance` and submit maintenance logs via **Record Maintenance**, setting status to `Verification Pending`.
+3. **3-Cycle Recovery Audit:** `IncidentManager` evaluates subsequent incoming packets automatically:
+   - **`Resolved`:** Requires **3 consecutive nominal cycles** with zero physical rule breaches and low predicted failure risk, stamping evidence into `incident_verifications` and auto-resolving linked alerts.
+   - **`Not Fixed`:** Triggered immediately if fault signatures or elevated risk re-appear during verification.
+
+---
+
+## 5. Repository Structure
+
+```text
+predictive-maintenance/
+├── .env.example
+├── .gitignore
+├── README.md
+├── requirements.txt
+├── run.py                                  # Uvicorn entrypoint (0.0.0.0:8000)
+├── data_generator.py                       # Standalone CNC spindle telemetry & fault simulator
+├── backend/
+│   ├── .env.example
+│   ├── requirements.txt
+│   └── app/
+│       ├── main.py                         # FastAPI lifecycle, CORS, fleet seed & /api/health
+│       ├── config.py                       # Model paths, DB URL normalizer & risk thresholds
+│       ├── database.py                     # SQLAlchemy PostgreSQL / SQLite session manager
+│       ├── models.py                       # ORM models (7 tables)
+│       ├── schemas.py                      # Pydantic v2 request/response contracts
+│       ├── crud.py                         # Atomic persistence, migrations & cascade deletes
+│       ├── ml_service.py                   # Centralized Failure, Anomaly & RUL inference
+│       ├── health_service.py               # Multi-model consensus & disagreement detection
+│       ├── alert_manager.py                # Deterministic physics rules & alert deduplication
+│       ├── incident_manager.py             # Incident lifecycle & 3-cycle recovery verification
+│       ├── offline_queue.py                # Local outage queue & cloud reconciliation
+│       └── routers/
+│           ├── machines.py                 # /api/machines CRUD endpoints
+│           ├── telemetry.py                # /api/telemetry ingestion & history
+│           ├── predictions.py              # /api/machines/{id}/predictions
+│           ├── alerts.py                   # /api/alerts & /api/notifications
+│           ├── incidents.py                # /api/incidents & /api/maintenance
+│           ├── dashboard.py                # /api/dashboard/summary
+│           └── ml_models.py                # /api/ml/* direct inference, status & metadata
+├── frontend/
+│   ├── index.html
+│   ├── package.json                        # React 19, Vite 8, Tailwind v4, Recharts 3
+│   ├── vercel.json                         # SPA rewrite & Vite build config
+│   ├── vite.config.js
+│   └── src/
+│       ├── App.jsx                         # App shell, 5.0s polling & debounced Realtime sync
+│       ├── api.js                          # Supabase cloud + local FastAPI dual client
+│       ├── supabaseClient.js               # Safe publishable anon client
+│       ├── components/                     # Navbar, Sidebar, Modals, Badges, AlertToast
+│       └── pages/                          # Dashboard, Machines, MachineDetail, Alerts, MaintenanceHistory, SystemStatus
+├── ml/
+│   ├── data/                               # ai4i2020.csv + rul_dataset/
+│   ├── evaluation/reports/                 # Verified JSON evaluation benchmarks
+│   ├── inference/prediction_service.py     # Standalone ML prediction classes
+│   ├── metadata/                           # Model metadata & thresholds JSON
+│   ├── models/                             # failure_model.joblib, anomaly_model.joblib, rul_model.joblib
+│   └── preprocessing/                      # Serialized StandardScaler / OneHotEncoder preprocessors
+└── supabase/
+    ├── complete_schema_and_setup.sql       # Full PostgreSQL schema, RLS, Realtime & seeds
+    └── migrations/                         # Incremental schema, RLS & seed migrations
+```
+
+---
+
+## 6. Local Development & Simulation Commands (Windows PowerShell)
+
+### 1. Environment Configuration
+Copy the templates before running locally (never commit `.env` files):
 ```powershell
-# 1. Install required Python packages
+Copy-Item .env.example .env
+Copy-Item backend\.env.example backend\.env
+Copy-Item frontend\.env.example frontend\.env
+```
+Populate `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` in `.env` / `backend\.env`, and `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` in `frontend\.env`.
+
+### 2. Start Backend & ML Engine
+```powershell
 pip install -r requirements.txt
-
-# 2. Run model training manually (trains Random Forest + XGBoost, saves artifacts to ml/models/)
-python ml/train_model.py
-
-# 3. Run model evaluation manually (validates held-out test set & 5 edge-case scenarios)
-python ml/evaluate_model.py
+python run.py
 ```
+- Health Check: `http://localhost:8000/api/health`
+- ML Status: `http://localhost:8000/api/ml/models/status`
+- Interactive Swagger Docs: `http://localhost:8000/docs`
 
-### Terminal 2: Start FastAPI Backend Server
-
+### 3. Start Frontend UI
 ```powershell
-# Starts FastAPI server on http://localhost:8000
-python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
-```
-
-*Backend Health Check URL:* `http://localhost:8000/api/health`  
-*Model Status URL:* `http://localhost:8000/api/model/status`  
-*Swagger Documentation:* `http://localhost:8000/docs`
-
-### Terminal 3: Start React/Vite Frontend
-
-```powershell
-# Navigate to frontend directory and start Vite dev server
 cd frontend
 npm install
 npm run dev
 ```
+- Local UI: `http://localhost:5173`
 
-*Website URL:* `http://localhost:5173`
-
-### Terminal 4: Run External Telemetry Generator
-
-Once the backend is up and machines are registered, run the standalone generator:
-
+### 4. Stream Telemetry & Inject Test Faults
 ```powershell
-# 1. Standard continuous multi-machine telemetry stream (normal nominal operation)
-python data_generator.py
+# Normal nominal telemetry stream across all registered CNC spindles (5.0s interval)
+python data_generator.py --api http://localhost:8000/api --interval 5.0
 
-# 2. Fault Injection: Overstrain Failure (OSF)
-python data_generator.py --fault osf --interval 2.5
+# Inject Overstrain Failure (OSF) on CNC-101 and auto-recover after 5 cycles
+python data_generator.py --api http://localhost:8000/api --target CNC-101 --fault osf --recover-after 5 --interval 2.5
 
-# 3. Fault Injection: Heat Dissipation Failure (HDF)
-python data_generator.py --fault hdf --interval 2.5
-
-# 4. Fault Injection: Power Failure (PWF)
-python data_generator.py --fault pwf --interval 2.5
-
-# 5. Fault Injection: Tool Wear Failure (TWF)
-python data_generator.py --fault twf --interval 2.5
-
-# 6. Fault Injection: Severe Vibration / Bearing Defect
-python data_generator.py --fault bearing --interval 2.5
-
-# 7. Gradual tool wear and friction deterioration
-python data_generator.py --deteriorate --interval 2.0
-
-# 8. Target a single registered machine
-python data_generator.py --target CNC-101 --fault osf
+# Available physical fault modes:
+#   --fault hdf      (Heat Dissipation Failure: thermal delta < 8.6 K & speed < 1380 rpm)
+#   --fault pwf      (Power Failure: drive power < 3500 W or > 9000 W)
+#   --fault osf      (Overstrain Failure: wear × torque > variant limit)
+#   --fault twf      (Tool Wear Failure: tool wear >= 240 min)
+#   --fault bearing  (Spindle Bearing Defect: vibration > 5.0 mm/s)
 ```
 
 ---
 
-## 6. End-to-End Demonstration Workflow
+## 7. API Endpoints Overview
 
-1. **Verify Backend:** Open `http://localhost:8000/api/health` in your browser. It should report `{"status": "healthy", "ml_model_loaded": true, "model_name": "RandomForestClassifier"}`.
-2. **Open Dashboard:** Navigate to `http://localhost:5173`. Notice the top navbar displays `Model Active: RandomForestClassifier (v1.0.0)` with a green indicator.
-3. **Register Machinery:** Go to **Equipment Fleet** (`/machines`) and click **Register New Machine** to add an industrial machine (e.g. `CNC-500`, Type Variant `M`, CNC Milling Center). Notice that registering a machine does **not** generate fake readings.
-4. **Start Telemetry Stream:** In a separate terminal, execute:
-   ```powershell
-   python data_generator.py --count 10 --interval 2.0
-   ```
-   Watch the live telemetry ingestion table and metric cards on the Dashboard update in real time every 3 seconds.
-5. **Inject Fault:** In your generator terminal, run an Overstrain Failure fault:
-   ```powershell
-   python data_generator.py --target CNC-101 --fault osf --count 5
-   ```
-6. **Observe Failure Prediction:** The Random Forest model evaluates the high torque (68+ Nm) and tool wear (220+ min), predicting a **94%+ Critical Failure Probability**.
-7. **Inspect Alerts:** An automated alarm appears in **Failure Risk Alarms & Corrective Triage** (`/alerts`) with the message:
-   `"Critical failure risk (94.0%) predicted. Anomaly: Overstrain Failure (OSF). Recommended action: Immediate spindle shutdown and tool replacement."`
-8. **Critical Incident & Automated Maintenance Verification:**
-   - In your generator terminal, simulate an Overstrain Failure (OSF) with recovery:
-     ```powershell
-     python data_generator.py --target CNC-001 --fault osf --recover-after 5 --interval 1.0
-     ```
-   - Watch the Critical Incident banner appear and open the **Alerts & Incidents** tab (`/alerts`).
-   - Click **Record Maintenance Intervention**, enter technician notes (e.g., `Replaced worn tungsten carbide tool insert`), and submit.
-   - The status updates to `VERIFICATION_PENDING`.
-   - The engine gathers incoming telemetry. After **3 consecutive nominal cycles**, the system automatically verifies recovery, setting status to `RESOLVED` and creating an entry in the **Maintenance History** ledger.
+| Group | Endpoint | Methods | Purpose |
+|---|---|---|---|
+| **Health** | `/api/health`, `/api/model/status` | `GET` | Backend readiness, DB dialect, loaded model status |
+| **Dashboard** | `/api/dashboard/summary` | `GET` | Fleet KPIs, active alert/incident counts, recent telemetry & alerts |
+| **Machines** | `/api/machines`, `/api/machines/{id}`, `/api/machines/{id}/latest`, `/api/machines/{id}/history` | `GET`, `POST`, `PUT`, `DELETE` | Fleet CRUD & per-machine telemetry history |
+| **Telemetry & Predictions** | `/api/telemetry`, `/api/machines/{id}/telemetry`, `/api/machines/{id}/predictions` | `GET`, `POST` | Real-time ingestion, ML inference, and synced prediction history |
+| **Alerts & Incidents** | `/api/alerts`, `/api/notifications`, `/api/incidents`, `/api/incidents/{id}/maintenance`, `/api/incidents/{id}/verifications`, `/api/maintenance` | `GET`, `POST`, `PATCH` | Alarm triage, maintenance intervention logging, 3-cycle verification audit |
+| **ML Direct Inference** | `/api/ml/failure/predict`, `/api/ml/anomaly/detect`, `/api/ml/rul/predict`, `/api/ml/models/status`, `/api/ml/models/metadata`, `/api/ml/models/evaluations` | `GET`, `POST` | Direct module inference and live evaluation metadata |
 
 ---
 
-## 7. Verification & Automated Test Results
+## 8. Vercel Production Deployment
 
-Run the complete multi-suite automated test suite:
-```powershell
-pytest -p no:xdist
-```
-
-Results: **40 passed, 0 failed** across all test suites:
-- `backend/test_api.py`: 11 passed
-- `backend/test_consistency_and_alerts.py`: 9 passed
-- `backend/test_incident_and_verification.py`: 4 passed
-- `backend/test_supabase_integration.py`: 7 passed
-- `ml/tests/test_ml_models.py`: 9 passed
-
-Frontend production build:
-```powershell
-cd frontend
-npm run build
-```
-Result: **Exit code 0** (2564 modules transformed, cleanly packaged with Vite in ~1.0s).
+Vercel deploys directly from the `frontend/` root directory (`frontend/vercel.json`):
+- **Framework Preset:** Vite
+- **Root Directory:** `frontend`
+- **Build Command:** `npm run build`
+- **Output Directory:** `dist`
+- **Required Environment Variables:** `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`

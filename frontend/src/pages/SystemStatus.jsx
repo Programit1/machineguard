@@ -4,19 +4,16 @@ import {
   Database,
   Cpu,
   Radio,
-  ShieldCheck,
   CheckCircle2,
-  AlertCircle,
   RefreshCw,
   Lock,
-  Clock,
   Activity,
   HardDrive,
   Cloud,
   FileText,
 } from 'lucide-react';
-import { checkBackendHealth, fetchMLModelsStatus, fetchDashboardSummary, API_BASE } from '../api';
-import { isSupabaseConfigured, supabase } from '../supabaseClient';
+import { checkBackendHealth, fetchMLModelsStatus, fetchDashboardSummary } from '../api';
+import { isSupabaseConfigured } from '../supabaseClient';
 
 function formatLocalTime(ts) {
   if (!ts) return 'Awaiting initial operation';
@@ -38,6 +35,7 @@ export default function SystemStatus() {
   const [dashboardSummary, setDashboardSummary] = useState(null);
   const [responseTimeMs, setResponseTimeMs] = useState(null);
   const [lastChecked, setLastChecked] = useState(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const runHealthAudit = useCallback(async () => {
     const startTime = performance.now();
@@ -53,6 +51,7 @@ export default function SystemStatus() {
       setModelStatus(mRes);
       setDashboardSummary(dRes);
       setLastChecked(new Date());
+      setNowMs(Date.now());
     } catch (err) {
       console.error('System health check error:', err);
       setApiHealth({ status: 'down' });
@@ -83,15 +82,15 @@ export default function SystemStatus() {
   const lastReadTime = lastChecked ? lastChecked.toISOString() : null;
 
   // Simulator streaming status (< 45s considered actively streaming)
-  const isFresh = lastWriteTime && (Date.now() - new Date(lastWriteTime).getTime() <= 45000);
-  const machinesStreaming = dashboardSummary?.online_machines || 0;
-  const isSimulatorStreaming = Boolean(isFresh && machinesStreaming > 0);
-
   const latestTelemetryIso = lastWriteTime
     ? (!String(lastWriteTime).endsWith('Z') && !String(lastWriteTime).includes('+') ? `${lastWriteTime}Z` : lastWriteTime)
     : null;
+  const isFresh = Boolean(latestTelemetryIso && (nowMs - new Date(latestTelemetryIso).getTime() <= 45000));
+  const machinesStreaming = dashboardSummary?.online_machines || 0;
+  const isSimulatorStreaming = Boolean(isFresh && machinesStreaming > 0);
+
   const telemetryAgeSec = latestTelemetryIso
-    ? Math.max(0, Math.round((Date.now() - new Date(latestTelemetryIso).getTime()) / 1000))
+    ? Math.max(0, Math.round((nowMs - new Date(latestTelemetryIso).getTime()) / 1000))
     : null;
 
   return (
@@ -150,7 +149,7 @@ export default function SystemStatus() {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold uppercase tracking-wider">
-                {isSimulatorStreaming ? 'Telemetry Streaming Active' : 'System Offline / Telemetry Paused'}
+                {isSimulatorStreaming ? 'Telemetry Streaming Active' : 'Telemetry Stream Standby'}
               </span>
               {telemetryAgeSec !== null && (
                 <span
@@ -168,8 +167,8 @@ export default function SystemStatus() {
             </div>
             <p className="text-xs mt-0.5 leading-relaxed opacity-90">
               {isSimulatorStreaming
-                ? 'Local telemetry generator and machine sensors are transmitting live packets to Supabase cloud and ML inference engine.'
-                : 'Local telemetry generator or ML backend is paused. Showing latest persisted records from Supabase cloud database. Real-time inference resumes automatically upon local server reconnect.'}
+                ? 'Telemetry generator and edge sensors are streaming live packets to Supabase cloud and ML inference engine.'
+                : 'Telemetry generator is in standby. Showing latest persisted records from Supabase cloud database; real-time ML inference resumes automatically upon telemetry stream activation.'}
             </p>
           </div>
         </div>
@@ -410,15 +409,15 @@ export default function SystemStatus() {
           <div className="space-y-1.5 text-xs">
             <div className="flex justify-between">
               <span className="text-slate-500">Model:</span>
-              <span className="font-semibold text-slate-800">PHM 2010 Tool Wear Regressor</span>
+              <span className="font-semibold text-slate-800">MachineGuard RUL Regressor</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Limit Threshold:</span>
-              <span className="font-mono text-slate-700">240.0 min Flank Wear</span>
+              <span className="text-slate-500">Training Scope:</span>
+              <span className="font-mono text-slate-700">100-Unit Run-to-Failure (R² 0.91)</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Output Unit:</span>
-              <span className="text-slate-700 font-medium">Estimated Cuts / Cycles</span>
+              <span className="text-slate-700 font-medium">Estimated Remaining Cycles</span>
             </div>
           </div>
         </div>
@@ -489,34 +488,34 @@ export default function SystemStatus() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
           <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
             <div className="flex justify-between">
-              <span className="text-slate-500 font-medium">Telemetry API Auth:</span>
+              <span className="text-slate-500 font-medium">Edge Telemetry Transport:</span>
               <span className="text-emerald-700 font-semibold flex items-center gap-1">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                <span>SHA-256 Key Hashing Active</span>
+                <span>Local Edge Network / CORS</span>
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500 font-medium">Plaintext Keys in DB:</span>
-              <span className="text-emerald-700 font-semibold">None (Cryptographically Protected)</span>
+              <span className="text-slate-500 font-medium">Database Security:</span>
+              <span className="text-emerald-700 font-semibold">TLS/SSL + Supabase RLS</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500 font-medium">Cross-Machine Auth:</span>
-              <span className="text-emerald-700 font-semibold">Strict Machine-Key Binding Enforced</span>
+              <span className="text-slate-500 font-medium">Schema Validation:</span>
+              <span className="text-emerald-700 font-semibold">Strict Pydantic v2 + FK Guards</span>
             </div>
           </div>
 
           <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
             <div className="flex justify-between">
-              <span className="text-slate-500 font-medium">Server API Secrets:</span>
-              <span className="font-mono text-slate-600">•••••••••••••••• (Masked)</span>
+              <span className="text-slate-500 font-medium">DB & Service Credentials:</span>
+              <span className="font-mono text-slate-600">•••••••••••••••• (.env Local Only)</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500 font-medium">Supabase Service Key:</span>
-              <span className="text-slate-500 font-mono">Not loaded / Configured locally</span>
+              <span className="text-slate-500 font-medium">Cloud Sync Mode:</span>
+              <span className="text-slate-600 font-mono">Publishable Anon Client</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500 font-medium">Frontend Exposure:</span>
-              <span className="text-emerald-700 font-semibold">Zero Secrets Exposed</span>
+              <span className="text-emerald-700 font-semibold">Zero Server Secrets Exposed</span>
             </div>
           </div>
         </div>

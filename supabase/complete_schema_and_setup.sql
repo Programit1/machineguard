@@ -197,7 +197,7 @@ VALUES
     ),
     (
         'CNC-101',
-        'Vertical CNC Milling Center 1',
+        '5-Axis Vertical Machining Center',
         'CNC Mill',
         'Bay A - Precision Machining Cell',
         '5-axis vertical machining center for titanium aerostructure components.',
@@ -205,38 +205,38 @@ VALUES
         'ONLINE'
     ),
     (
-        'PUMP-201',
-        'High-Pressure Centrifugal Pump A',
-        'Centrifugal Pump',
-        'Utility Plant - Cooling Loop 2',
-        'Variable-speed cooling fluid circulation pump rated for 350 GPM.',
-        'L',
-        'ONLINE'
-    ),
-    (
-        'PRESS-301',
-        'Hydraulic Stamping Press 300T',
-        'Hydraulic Press',
-        'Stamping Line 3',
-        'Heavy duty 300-ton hydraulic sheet metal forming press.',
-        'H',
-        'ONLINE'
-    ),
-    (
-        'COMP-401',
-        'Rotary Screw Air Compressor B',
-        'Air Compressor',
-        'Compressor House 1',
-        'Primary pneumatic supply rotary compressor operating at 7.5 bar nominal.',
+        'LATHE-201',
+        'Precision CNC Turning Center',
+        'CNC Lathe',
+        'Bay B - Turning Cell 1',
+        'High-torque slant-bed CNC turning center for continuous shaft machining.',
         'M',
         'ONLINE'
     ),
     (
-        'ROBOT-501',
-        '6-Axis Articulated Welding Robot',
-        'Robotic Arm',
-        'Assembly Cell 4',
-        'High-precision robotic welding arm equipped with load torque feedback.',
+        'DRILL-301',
+        'High-Speed CNC Drilling & Tapping Unit',
+        'CNC Drilling Machine',
+        'Bay B - Holemaking Cell 2',
+        'Automated multi-spindle CNC drilling and precision tapping station.',
+        'L',
+        'ONLINE'
+    ),
+    (
+        'GRIND-401',
+        'CNC Rotary Surface Grinder',
+        'Surface Grinder',
+        'Bay C - Finishing Cell 1',
+        'Heavy-duty rotary surface grinder for hardened steel finishing passes.',
+        'H',
+        'ONLINE'
+    ),
+    (
+        'ROUTER-501',
+        'Industrial 3-Axis CNC Router Spindle',
+        'CNC Router',
+        'Bay C - Composite Milling Cell',
+        'High-speed electric routing spindle for composite contouring.',
         'L',
         'ONLINE'
     )
@@ -294,21 +294,30 @@ BEGIN
     DROP POLICY IF EXISTS public_delete_machines ON machines;
     CREATE POLICY public_delete_machines ON machines FOR DELETE TO anon, authenticated USING (true);
 
-    -- Sensor readings & Predictions: Read-only for dashboard (writes come from local ML backend)
+    -- Sensor readings & Predictions: Read for dashboard, Delete for machine cascade cleanup
     DROP POLICY IF EXISTS public_read_readings ON sensor_readings;
     CREATE POLICY public_read_readings ON sensor_readings FOR SELECT TO anon, authenticated USING (true);
+
+    DROP POLICY IF EXISTS public_delete_readings ON sensor_readings;
+    CREATE POLICY public_delete_readings ON sensor_readings FOR DELETE TO anon, authenticated USING (true);
 
     DROP POLICY IF EXISTS public_read_predictions ON predictions;
     CREATE POLICY public_read_predictions ON predictions FOR SELECT TO anon, authenticated USING (true);
 
-    -- Alerts: Read & Update status (Acknowledge / Resolve)
+    DROP POLICY IF EXISTS public_delete_predictions ON predictions;
+    CREATE POLICY public_delete_predictions ON predictions FOR DELETE TO anon, authenticated USING (true);
+
+    -- Alerts: Read, Update status (Acknowledge / Resolve), and Delete on cascade
     DROP POLICY IF EXISTS public_read_alerts ON alerts;
     CREATE POLICY public_read_alerts ON alerts FOR SELECT TO anon, authenticated USING (true);
 
     DROP POLICY IF EXISTS public_update_alerts ON alerts;
     CREATE POLICY public_update_alerts ON alerts FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
 
-    -- Maintenance logs: Read, Insert & Update for field technicians
+    DROP POLICY IF EXISTS public_delete_alerts ON alerts;
+    CREATE POLICY public_delete_alerts ON alerts FOR DELETE TO anon, authenticated USING (true);
+
+    -- Maintenance logs: Read, Insert, Update & Delete on cascade
     DROP POLICY IF EXISTS public_read_maintenance ON maintenance_logs;
     CREATE POLICY public_read_maintenance ON maintenance_logs FOR SELECT TO anon, authenticated USING (true);
 
@@ -318,7 +327,10 @@ BEGIN
     DROP POLICY IF EXISTS public_update_maintenance ON maintenance_logs;
     CREATE POLICY public_update_maintenance ON maintenance_logs FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
 
-    -- Incidents: Read, Insert & Update (lifecycle transitions)
+    DROP POLICY IF EXISTS public_delete_maintenance ON maintenance_logs;
+    CREATE POLICY public_delete_maintenance ON maintenance_logs FOR DELETE TO anon, authenticated USING (true);
+
+    -- Incidents: Read, Insert, Update & Delete on cascade
     DROP POLICY IF EXISTS public_read_incidents ON incidents;
     CREATE POLICY public_read_incidents ON incidents FOR SELECT TO anon, authenticated USING (true);
 
@@ -328,7 +340,10 @@ BEGIN
     DROP POLICY IF EXISTS public_update_incidents ON incidents;
     CREATE POLICY public_update_incidents ON incidents FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
 
-    -- Incident Verifications: Read, Insert & Update
+    DROP POLICY IF EXISTS public_delete_incidents ON incidents;
+    CREATE POLICY public_delete_incidents ON incidents FOR DELETE TO anon, authenticated USING (true);
+
+    -- Incident Verifications: Read, Insert, Update & Delete on cascade
     DROP POLICY IF EXISTS public_read_verifications ON incident_verifications;
     CREATE POLICY public_read_verifications ON incident_verifications FOR SELECT TO anon, authenticated USING (true);
 
@@ -337,6 +352,9 @@ BEGIN
 
     DROP POLICY IF EXISTS public_update_verifications ON incident_verifications;
     CREATE POLICY public_update_verifications ON incident_verifications FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
+
+    DROP POLICY IF EXISTS public_delete_verifications ON incident_verifications;
+    CREATE POLICY public_delete_verifications ON incident_verifications FOR DELETE TO anon, authenticated USING (true);
 END $$;
 
 -- ==============================================================================

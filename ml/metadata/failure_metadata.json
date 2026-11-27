@@ -62,9 +62,9 @@
   "model_artifact_filename": "failure_model.joblib",
   "prediction_threshold": 0.5,
   "risk_categorization_thresholds": {
-    "Low": "0.0 - 0.29 (Nominal)",
-    "Medium": "0.30 - 0.59 (Elevated)",
-    "High": "0.60 - 0.79 (Warning)",
+    "Low": "0.00 - 0.19 (Nominal)",
+    "Medium": "0.20 - 0.49 (Elevated)",
+    "High": "0.50 - 0.79 (Warning)",
     "Critical": "0.80 - 1.00 (Imminent Action Required)"
   },
   "validation_strategy": "Stratified 80/20 train/test split on machine failure class",

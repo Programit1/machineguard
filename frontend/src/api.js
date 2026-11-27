@@ -15,37 +15,25 @@ export const API_BASE = rawBase.startsWith('http') && !rawBase.endsWith('/api') 
 export async function fetchDashboardSummary() {
   if (isSupabaseConfigured && supabase) {
     try {
-      // 1. Fetch machines
-      const { data: machines, error: mErr } = await supabase
-        .from('machines')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (mErr) throw mErr;
+      // Concurrently fetch fleet list, recent telemetry/alerts/incidents, and exact unresolved counts
+      const [mRes, rRes, aRes, iRes, activeAlertCountRes, activeIncidentCountRes] = await Promise.all([
+        supabase.from('machines').select('*').order('created_at', { ascending: false }),
+        supabase.from('sensor_readings').select('*').order('timestamp', { ascending: false }).limit(20),
+        supabase.from('alerts').select('*').order('timestamp', { ascending: false }).limit(10),
+        supabase.from('incidents').select('*').order('created_at', { ascending: false }).limit(10),
+        supabase.from('alerts').select('*', { count: 'exact', head: true }).ilike('status', 'active'),
+        supabase.from('incidents').select('*', { count: 'exact', head: true }).not('status', 'ilike', 'resolved'),
+      ]);
 
-      // 2. Fetch recent readings
-      const { data: recentTelemetry, error: rErr } = await supabase
-        .from('sensor_readings')
-        .select('*')
-        .order('timestamp', { ascending: false })
-        .limit(15);
-      if (rErr) throw rErr;
+      if (mRes.error) throw mRes.error;
+      if (rRes.error) throw rRes.error;
+      if (aRes.error) throw aRes.error;
 
-      // 3. Fetch recent alerts
-      const { data: recentAlerts, error: aErr } = await supabase
-        .from('alerts')
-        .select('*')
-        .order('timestamp', { ascending: false })
-        .limit(10);
-      if (aErr) throw aErr;
+      const machines = mRes.data || [];
+      const recentTelemetry = rRes.data || [];
+      const recentAlerts = aRes.data || [];
+      const recentIncidents = iRes.data || [];
 
-      // 4. Fetch active incidents
-      const { data: recentIncidents } = await supabase
-        .from('incidents')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(10);
-
-      // Compute aggregates
       const now = Date.now();
       let online_machines = 0;
       let healthy_machines = 0;
@@ -54,28 +42,44 @@ export async function fetchDashboardSummary() {
       let critical_risk_machines = 0;
       const risk_distribution = { Low: 0, Medium: 0, High: 0, Critical: 0 };
 
-      // Map latest readings per machine
       const latestReadingMap = {};
-      for (const r of recentTelemetry || []) {
+      for (const r of recentTelemetry) {
         if (!latestReadingMap[r.machine_id]) {
           latestReadingMap[r.machine_id] = r;
         }
       }
 
-      for (const m of machines || []) {
-        const latestR = latestReadingMap[m.machine_id];
+      // Fetch latest prediction & fallback reading concurrently for all machines
+      const perMachineResults = await Promise.all(
+        machines.map(async (m) => {
+          const fallbackReadingPromise = latestReadingMap[m.machine_id]
+            ? Promise.resolve({ data: [latestReadingMap[m.machine_id]] })
+            : supabase
+                .from('sensor_readings')
+                .select('*')
+                .eq('machine_id', m.machine_id)
+                .order('timestamp', { ascending: false })
+                .limit(1);
+
+          const predPromise = supabase
+            .from('predictions')
+            .select('*')
+            .eq('machine_id', m.machine_id)
+            .order('timestamp', { ascending: false })
+            .limit(1);
+
+          const [readingRes, predRes] = await Promise.all([fallbackReadingPromise, predPromise]);
+          return {
+            latestR: readingRes.data && readingRes.data[0],
+            pred: predRes.data && predRes.data[0],
+          };
+        })
+      );
+
+      for (const { latestR, pred } of perMachineResults) {
         const isOnline = latestR && (now - new Date(latestR.timestamp).getTime() <= 45000);
         if (isOnline) online_machines++;
 
-        // Query prediction for machine
-        const { data: pData } = await supabase
-          .from('predictions')
-          .select('*')
-          .eq('machine_id', m.machine_id)
-          .order('timestamp', { ascending: false })
-          .limit(1);
-
-        const pred = pData && pData[0];
         if (pred) {
           const cat = pred.risk_category || 'Low';
           if (risk_distribution[cat] !== undefined) risk_distribution[cat]++;
@@ -89,22 +93,29 @@ export async function fetchDashboardSummary() {
         }
       }
 
-      const activeAlertsCount = (recentAlerts || []).filter(
-        (a) => (a.status || '').toUpperCase() === 'ACTIVE'
-      ).length;
+      const activeAlertsCount =
+        typeof activeAlertCountRes.count === 'number'
+          ? activeAlertCountRes.count
+          : recentAlerts.filter((a) => (a.status || '').toUpperCase() === 'ACTIVE').length;
+
+      const activeIncidentsCount =
+        typeof activeIncidentCountRes.count === 'number'
+          ? activeIncidentCountRes.count
+          : recentIncidents.filter((i) => String(i.status || '').toUpperCase() !== 'RESOLVED').length;
 
       return {
-        total_machines: (machines || []).length,
+        total_machines: machines.length,
         online_machines,
         healthy_machines,
         attention_machines,
         high_risk_machines,
         critical_risk_machines,
         active_alerts_count: activeAlertsCount,
+        active_incidents_count: activeIncidentsCount,
         risk_distribution,
-        recent_alerts: recentAlerts || [],
-        recent_telemetry: recentTelemetry || [],
-        recent_incidents: recentIncidents || [],
+        recent_alerts: recentAlerts,
+        recent_telemetry: recentTelemetry,
+        recent_incidents: recentIncidents,
       };
     } catch (err) {
       console.warn('Supabase fetchDashboardSummary fallback to API:', err);
@@ -130,65 +141,62 @@ export async function fetchMachines() {
       if (error) throw error;
 
       const now = Date.now();
-      const cardSummaries = [];
+      const cardSummaries = await Promise.all(
+        (machines || []).map(async (m) => {
+          const [rRes, pRes, aRes] = await Promise.all([
+            supabase
+              .from('sensor_readings')
+              .select('*')
+              .eq('machine_id', m.machine_id)
+              .order('timestamp', { ascending: false })
+              .limit(1),
+            supabase
+              .from('predictions')
+              .select('*')
+              .eq('machine_id', m.machine_id)
+              .order('timestamp', { ascending: false })
+              .limit(1),
+            supabase
+              .from('alerts')
+              .select('*', { count: 'exact', head: true })
+              .eq('machine_id', m.machine_id)
+              .ilike('status', 'active'),
+          ]);
 
-      for (const m of machines || []) {
-        // Fetch latest reading
-        const { data: rData } = await supabase
-          .from('sensor_readings')
-          .select('*')
-          .eq('machine_id', m.machine_id)
-          .order('timestamp', { ascending: false })
-          .limit(1);
+          const latestReading = rRes.data && rRes.data[0];
+          const isOnline = latestReading && (now - new Date(latestReading.timestamp).getTime() <= 45000);
+          const latestPred = pRes.data && pRes.data[0];
+          const activeAlertsCount = aRes.count || 0;
 
-        const latestReading = rData && rData[0];
-        const isOnline = latestReading && (now - new Date(latestReading.timestamp).getTime() <= 45000);
+          let health_status = 'Healthy';
+          if (!latestPred) {
+            health_status = 'No Data';
+          } else if (latestPred.risk_category === 'Critical') {
+            health_status = 'Critical Risk';
+          } else if (latestPred.risk_category === 'High') {
+            health_status = 'High Risk';
+          } else if (latestPred.risk_category === 'Medium') {
+            health_status = 'Attention Required';
+          }
 
-        // Fetch latest prediction
-        const { data: pData } = await supabase
-          .from('predictions')
-          .select('*')
-          .eq('machine_id', m.machine_id)
-          .order('timestamp', { ascending: false })
-          .limit(1);
-
-        const latestPred = pData && pData[0];
-
-        // Active alerts
-        const { count: activeAlertsCount } = await supabase
-          .from('alerts')
-          .select('*', { count: 'exact', head: true })
-          .eq('machine_id', m.machine_id)
-          .ilike('status', 'active');
-
-        let health_status = 'Healthy';
-        if (!latestPred) {
-          health_status = 'No Data';
-        } else if (latestPred.risk_category === 'Critical') {
-          health_status = 'Critical Risk';
-        } else if (latestPred.risk_category === 'High') {
-          health_status = 'High Risk';
-        } else if (latestPred.risk_category === 'Medium') {
-          health_status = 'Attention Required';
-        }
-
-        cardSummaries.push({
-          id: m.machine_id,
-          machine_id: m.machine_id,
-          name: m.name,
-          machine_type: m.machine_type,
-          location: m.location,
-          description: m.description || '',
-          type_variant: m.type_variant || 'M',
-          is_online: Boolean(isOnline),
-          status: isOnline ? 'ONLINE' : 'OFFLINE',
-          last_telemetry_time: latestReading ? latestReading.timestamp : null,
-          latest_reading: latestReading,
-          latest_prediction: latestPred,
-          health_status,
-          active_alerts_count: activeAlertsCount || 0,
-        });
-      }
+          return {
+            id: m.machine_id,
+            machine_id: m.machine_id,
+            name: m.name,
+            machine_type: m.machine_type,
+            location: m.location,
+            description: m.description || '',
+            type_variant: m.type_variant || 'M',
+            is_online: Boolean(isOnline),
+            status: isOnline ? 'ONLINE' : 'OFFLINE',
+            last_telemetry_time: latestReading ? latestReading.timestamp : null,
+            latest_reading: latestReading,
+            latest_prediction: latestPred,
+            health_status,
+            active_alerts_count: activeAlertsCount,
+          };
+        })
+      );
 
       return cardSummaries;
     } catch (err) {
@@ -274,11 +282,18 @@ export async function fetchMachineDetail(machineId) {
 }
 
 export async function createMachine(data) {
+  const payload = {
+    ...data,
+    machine_id: String(data?.machine_id || '').trim().toUpperCase(),
+    name: String(data?.name || '').trim(),
+    location: String(data?.location || '').trim(),
+  };
+
   if (isSupabaseConfigured && supabase) {
     try {
       const { data: created, error } = await supabase
         .from('machines')
-        .insert([data])
+        .insert([payload])
         .select()
         .single();
       if (error) throw error;
@@ -291,7 +306,7 @@ export async function createMachine(data) {
   const res = await fetch(`${API_BASE}/machines`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
+    body: JSON.stringify(payload),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -740,7 +755,7 @@ export async function fetchMLModelsStatus() {
     if (res.ok && contentType.includes('application/json')) {
       return await res.json();
     }
-    return { error: 'Local backend paused' };
+    return { error: 'Backend in Cloud Standby' };
   } catch (err) {
     return { error: err.message };
   }
