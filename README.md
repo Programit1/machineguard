@@ -75,7 +75,8 @@ predictive-maintenance/
 │       └── pages/                  # Dashboard, Machines, MachineDetail, Alerts, MaintenanceHistory, Settings
 ├── ml/
 │   ├── data/                       # ai4i2020.csv and rul_dataset/
-│   ├── evaluation/reports/         # JSON evaluation outputs
+│   ├── training/                   # train_failure.py, train_anomaly.py, train_rul.py
+│   ├── evaluation/                 # evaluate_failure.py, evaluate_anomaly.py, evaluate_rul.py + reports/
 │   ├── metadata/                   # Model metadata and risk thresholds
 │   └── models/                     # Serialized .joblib pipelines
 └── supabase/
@@ -95,10 +96,16 @@ Copy-Item frontend\.env.example frontend\.env
 
 Set `DATABASE_URL`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` in `.env` / `backend\.env`, and `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` in `frontend\.env`. Without Supabase credentials, the backend falls back to a local SQLite database.
 
-### 2. Backend
+### 2. Backend (and Optional Model Retraining)
 
 ```powershell
 pip install -r requirements.txt
+
+# Optional: reproduce all 3 ML models from datasets in ml/data/
+python ml/training/train_failure.py
+python ml/training/train_anomaly.py
+python ml/training/train_rul.py
+
 python run.py
 ```
 

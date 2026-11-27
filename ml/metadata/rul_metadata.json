@@ -5,7 +5,7 @@
   "dataset_name": "Predictive Maintenance Remaining Useful Life Dataset",
   "dataset_source": "ml/data/rul_dataset/ (readings.csv, units.csv, ground_truth.csv)",
   "dataset_type": "industrial physical telemetry with degradation cycles",
-  "training_date": "2026-11-03T13:10:47.508642+00:00",
+  "training_date": "2026-11-27T17:21:53.535168+00:00",
   "input_features": {
     "numeric": [
       "cycle",

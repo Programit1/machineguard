@@ -5,7 +5,7 @@
   "dataset_name": "UCI AI4I 2020 Predictive Maintenance Dataset",
   "dataset_source": "ml/data/ai4i2020.csv",
   "dataset_type": "real industrial manufacturing dataset (10,000 samples)",
-  "training_date": "2026-11-03T13:11:47.527449+00:00",
+  "training_date": "2026-11-27T17:21:46.245635+00:00",
   "input_features": {
     "categorical": [
       "Type"

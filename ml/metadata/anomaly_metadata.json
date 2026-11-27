@@ -5,7 +5,7 @@
   "dataset_name": "UCI AI4I 2020 Predictive Maintenance Dataset",
   "dataset_source": "ml/data/ai4i2020.csv",
   "dataset_type": "nominal operational records only (Machine failure == 0)",
-  "training_date": "2026-11-03T13:13:02.905113+00:00",
+  "training_date": "2026-11-27T17:21:49.982307+00:00",
   "input_features": {
     "categorical": [
       "Type"
