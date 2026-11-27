@@ -29,9 +29,11 @@ def create_resilient_engine(url: str):
             eng = create_engine(
                 candidate,
                 pool_pre_ping=True,
-                pool_recycle=300,
-                pool_size=10,
-                max_overflow=20,
+                pool_recycle=180,
+                pool_size=4,
+                max_overflow=6,
+                pool_timeout=15,
+                connect_args={"connect_timeout": 15, "sslmode": "require"},
                 echo=False
             )
             return eng

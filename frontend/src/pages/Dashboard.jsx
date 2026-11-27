@@ -374,9 +374,9 @@ export default function Dashboard({
                           <div className="text-[10px] text-slate-500">Process Temp</div>
                           <div className="mt-0.5 font-mono text-xs font-bold text-slate-900">
                             {typeof reading.temperature === 'number'
-                              ? `${reading.temperature.toFixed(1)}°`
+                              ? `${reading.temperature.toFixed(1)}`
                               : typeof reading.process_temperature === 'number'
-                                ? `${(reading.process_temperature - 273.15).toFixed(1)}°`
+                                ? `${(reading.process_temperature - 273.15).toFixed(1)}`
                                 : '—'}
                           </div>
                           <div className="text-[9px] text-slate-400">°C</div>

@@ -14,17 +14,19 @@ export default function Sidebar({
   activeAlertsCount = 0,
   activeIncidentsCount = 0,
 }) {
-  const totalBadges = activeAlertsCount + activeIncidentsCount;
+  const totalBadges = (Number(activeAlertsCount) || 0) + (Number(activeIncidentsCount) || 0);
   const navItems = [
     {
       id: 'dashboard',
       label: 'Dashboard',
       icon: LayoutDashboard,
+      badge: null,
     },
     {
       id: 'machines',
       label: 'Machines',
       icon: Cpu,
+      badge: null,
     },
     {
       id: 'alerts',
@@ -36,6 +38,7 @@ export default function Sidebar({
       id: 'maintenance-history',
       label: 'Maintenance History',
       icon: Wrench,
+      badge: null,
     },
   ];
 
@@ -44,17 +47,17 @@ export default function Sidebar({
   return (
     <aside className="w-60 shrink-0 border-r border-slate-200 bg-white flex flex-col justify-between h-screen sticky top-0">
       <div>
-        {/* Brand Header */}
-        <div className="p-4 border-b border-slate-200">
+        {/* Brand Header (matches h-16 Navbar divider height) */}
+        <div className="h-16 px-4 border-b border-slate-200 flex items-center">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-700 border border-blue-200 shadow-xs">
               <Shield className="h-5 w-5 text-blue-600" />
             </div>
             <div>
-              <div className="font-bold text-base tracking-tight text-slate-900">
+              <div className="font-bold text-base tracking-tight text-slate-900 leading-tight">
                 MachineGuard
               </div>
-              <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+              <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
                 Industrial Monitoring
               </p>
             </div>
@@ -81,7 +84,7 @@ export default function Sidebar({
                   <span className={isActive ? 'font-semibold text-blue-900' : ''}>{item.label}</span>
                 </div>
 
-                {item.badge !== null && (
+                {typeof item.badge === 'number' && item.badge > 0 && (
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] font-bold font-mono ${
                       isActive

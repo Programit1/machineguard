@@ -37,14 +37,14 @@ export default function Settings() {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const runHealthAudit = useCallback(async () => {
-    const startTime = performance.now();
     try {
-      const [hRes, mRes, dRes] = await Promise.all([
-        checkBackendHealth(),
+      const pingStart = performance.now();
+      const hRes = await checkBackendHealth();
+      const elapsed = Math.round(performance.now() - pingStart);
+      const [mRes, dRes] = await Promise.all([
         fetchMLModelsStatus().catch(() => ({ loaded: false })),
         fetchDashboardSummary().catch(() => null),
       ]);
-      const elapsed = Math.round(performance.now() - startTime);
       setResponseTimeMs(elapsed);
       setApiHealth(hRes);
       setModelStatus(mRes);
@@ -110,17 +110,31 @@ export default function Settings() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="text-right">
-            <div className="text-[10px] uppercase font-semibold text-slate-400">Connection</div>
-            <div className="font-mono text-xs font-semibold text-slate-800">
-              {syncSummaryLabel}
-            </div>
-          </div>
+        <div className="flex items-center gap-3 shrink-0">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold whitespace-nowrap ${
+              isCloudOnline && isApiOnline
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : isCloudOnline || isApiOnline
+                ? 'border-amber-200 bg-amber-50 text-amber-800'
+                : 'border-rose-200 bg-rose-50 text-rose-800'
+            }`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                isCloudOnline && isApiOnline
+                  ? 'bg-emerald-500'
+                  : isCloudOnline || isApiOnline
+                  ? 'bg-amber-500'
+                  : 'bg-rose-500'
+              }`}
+            />
+            <span>{syncSummaryLabel}</span>
+          </span>
           <button
             onClick={runHealthAudit}
             disabled={loading}
-            className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
+            className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors whitespace-nowrap"
           >
             <RefreshCw className={`h-3.5 w-3.5 text-slate-500 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -130,61 +144,50 @@ export default function Settings() {
 
       {/* Telemetry & Synchronization Status Banner */}
       <div
-        className={`rounded-xl border p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+        className={`rounded-xl border p-4 shadow-xs flex items-center gap-3 ${
           isSimulatorStreaming
             ? 'border-emerald-200 bg-emerald-50/60 text-emerald-900'
             : 'border-amber-300 bg-amber-50 text-amber-900'
         }`}
       >
-        <div className="flex items-center gap-3">
-          <div
-            className={`flex h-9 w-9 items-center justify-center rounded-lg border shrink-0 ${
-              isSimulatorStreaming
-                ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                : 'bg-amber-100 text-amber-800 border-amber-300'
-            }`}
-          >
-            {isSimulatorStreaming ? (
-              <Radio className="h-5 w-5 text-emerald-700 animate-pulse" />
-            ) : (
-              <Server className="h-5 w-5 text-amber-700" />
+        <div
+          className={`flex h-9 w-9 items-center justify-center rounded-lg border shrink-0 ${
+            isSimulatorStreaming
+              ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+              : 'bg-amber-100 text-amber-800 border-amber-300'
+          }`}
+        >
+          {isSimulatorStreaming ? (
+            <Radio className="h-5 w-5 text-emerald-700 animate-pulse" />
+          ) : (
+            <Server className="h-5 w-5 text-amber-700" />
+          )}
+        </div>
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider">
+              {isSimulatorStreaming ? 'Telemetry Streaming Active' : 'Telemetry Stream Standby'}
+            </span>
+            {telemetryAgeSec !== null && (
+              <span
+                className={`text-[10px] font-mono px-2 py-0.5 rounded font-semibold border ${
+                  isSimulatorStreaming
+                    ? 'bg-emerald-200 text-emerald-900 border-emerald-300'
+                    : 'bg-amber-200/80 text-amber-900 border-amber-300'
+                }`}
+              >
+                {telemetryAgeSec > 3600
+                  ? `${Math.round(telemetryAgeSec / 3600)}h stale`
+                  : `${Math.round(telemetryAgeSec)}s ago`}
+              </span>
             )}
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider">
-                {isSimulatorStreaming ? 'Telemetry Streaming Active' : 'Telemetry Stream Standby'}
-              </span>
-              {telemetryAgeSec !== null && (
-                <span
-                  className={`text-[10px] font-mono px-2 py-0.5 rounded font-semibold border ${
-                    isSimulatorStreaming
-                      ? 'bg-emerald-200 text-emerald-900 border-emerald-300'
-                      : 'bg-amber-200/80 text-amber-900 border-amber-300'
-                  }`}
-                >
-                  {telemetryAgeSec > 3600
-                    ? `${Math.round(telemetryAgeSec / 3600)}h stale`
-                    : `${Math.round(telemetryAgeSec)}s ago`}
-                </span>
-              )}
-            </div>
-            <p className="text-xs mt-0.5 leading-relaxed opacity-90">
-              {isSimulatorStreaming
-                ? 'Edge telemetry stream is active and syncing live readings into PostgreSQL and ML inference.'
-                : 'No packets received in the last 45s. Showing stored data from Supabase until ingestion resumes.'}
-            </p>
-          </div>
+          <p className="text-xs mt-0.5 leading-relaxed opacity-90">
+            {isSimulatorStreaming
+              ? 'Telemetry packets are streaming into PostgreSQL and ML inference.'
+              : 'No packets received in the last 45s. Showing stored data from Supabase until ingestion resumes.'}
+          </p>
         </div>
-
-        <button
-          onClick={runHealthAudit}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 transition-colors shadow-xs shrink-0"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Check Now</span>
-        </button>
       </div>
 
       {/* Primary Components Grid */}
